@@ -19,7 +19,6 @@ import DishDetail from './pages/DishDetail';
 import MenuItemDetail from './pages/MenuItemDetail';
 import Compare from './pages/Compare';
 import Plan from './pages/Plan';
-import Credits from './pages/Credits';
 import { Account, Register, SignIn } from './pages/Account';
 import NotFound from './pages/NotFound';
 
@@ -48,7 +47,6 @@ createRoot(document.getElementById('root')!).render(
                       <Route path="menu-items/:menuItemId" element={<MenuItemDetail />} />
                       <Route path="compare" element={<Compare />} />
                       <Route path="plan" element={<Plan />} />
-                      <Route path="credits" element={<Credits />} />
                       <Route path="signin" element={<SignIn />} />
                       <Route path="register" element={<Register />} />
                       <Route path="account" element={<Account />} />

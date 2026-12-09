@@ -1,5 +1,7 @@
 # Upgrade checklist (R1–R10)
 
+> Update 2 later replaced the green palette, removed the Credits page and renamed "Store owner" to "Stall Owner"; see [UPDATE_2_CHECKLIST.md](UPDATE_2_CHECKLIST.md). This file is kept as the record of the upgrade.
+
 Status of each required change from the upgrade brief, where it lives, and the evidence. "Checked" means it was actually run on 9 December 2026 (Windows 11, Node 20.19.6, MariaDB 10.4 from XAMPP, Vite dev server, in-app browser and Playwright with installed Chrome). Nothing here was deployed.
 
 Legend: ✅ done and checked · ⚠️ done with a noted limit · ❌ not done

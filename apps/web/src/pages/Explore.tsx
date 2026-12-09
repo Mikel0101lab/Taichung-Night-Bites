@@ -271,7 +271,7 @@ export default function Explore() {
           ) : (
             <div
               key={data.dishes.map((d) => d.dish_id).join('-')}
-              className={`anim-fade grid gap-5 sm:grid-cols-2 xl:grid-cols-3 ${result.loading ? 'opacity-60 transition-opacity' : ''}`}
+              className={`anim-results grid gap-5 sm:grid-cols-2 xl:grid-cols-3 ${result.loading ? 'opacity-60 transition-opacity' : ''}`}
               aria-busy={result.loading}
             >
               {data.dishes.map((d) => (

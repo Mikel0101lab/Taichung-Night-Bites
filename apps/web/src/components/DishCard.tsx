@@ -12,7 +12,7 @@ export function DishCard({ dish, scopeLabel, marketId }: { dish: ExploreDish; sc
   return (
     <article className="card card-interactive group relative flex flex-col overflow-hidden">
       <div className="card-media relative aspect-[4/3] overflow-hidden bg-raised">
-        <ListingPhoto coverKey={dish.photo_key} alt={`${dish.dish_name}${dish.photo_stall ? ` from ${dish.photo_stall}` : ''}`} />
+        <ListingPhoto coverKey={dish.photo_key} refPhoto={dish.ref_photo} refCredit={dish.ref_credit} alt={`${dish.dish_name}${dish.photo_stall ? ` from ${dish.photo_stall}` : ''}`} />
         <span className="chip absolute top-3 left-3 border border-line bg-surface/95">{categoryLabel(dish.category)}</span>
       </div>
       <div className="flex flex-1 flex-col p-5">

@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /* ------------------------------------------------------------------
-   Design tokens — neutral surfaces with one calm green accent.
+   Design tokens — warm beige and white surfaces with one brown accent (Update 2).
    Light and dark values live on :root / [data-theme='dark'] below;
    Tailwind utilities (bg-canvas, text-fg, border-line, bg-accent …)
    read them through @theme inline, so every component switches theme
@@ -25,12 +25,15 @@
   --color-warning-soft: var(--tnb-warning-soft);
   --color-star: var(--tnb-star);
   --color-star-empty: var(--tnb-star-empty);
+  --color-success: var(--tnb-success);
+  --color-success-soft: var(--tnb-success-soft);
+  --color-focus: var(--tnb-focus);
 
   /* Fixed colours for text over photographs (same in both themes). */
-  --color-night: #0e120f;
-  --color-night-soft: #1a201b;
-  --color-on-night: #f3f4ee;
-  --color-night-accent: #a6cfa6;
+  --color-night: #17110d;
+  --color-night-soft: #241b15;
+  --color-on-night: #f8f1e7;
+  --color-night-accent: #ecd2a8;
 }
 
 @theme {
@@ -45,48 +48,61 @@
 
 @layer base {
   :root {
-    --tnb-bg: #fafaf7;
-    --tnb-surface: #ffffff;
-    --tnb-raised: #f1f3ee;
-    --tnb-text: #20241f;
-    --tnb-text-2: #626960;
-    --tnb-border: #dde3da;
-    --tnb-border-strong: #b9c2b5;
-    --tnb-accent: #356448;
-    --tnb-accent-strong: #2a5139;
-    --tnb-accent-soft: #e4eee5;
+    --tnb-bg: #f5efe6; /* page */
+    --tnb-surface: #ffffff; /* main surface */
+    --tnb-raised: #fbf8f3; /* subtle surface */
+    --tnb-text: #2b2520;
+    --tnb-text-2: #716459; /* supporting text: 5.0:1 on page, 5.7:1 on white */
+    --tnb-border: #d7cabc; /* decorative only */
+    --tnb-border-strong: #857262; /* control borders: 4.6:1 on white, 4.0:1 on page */
+    --tnb-focus: #74513a;
+    --tnb-accent: #74513a; /* main action */
+    --tnb-accent-strong: #5c3f2c;
+    --tnb-accent-soft: #e7d5bc; /* soft accent: never under supporting text */
     --tnb-on-accent: #ffffff;
+    --tnb-success: #2f6b45; /* semantic only, e.g. "Saved" */
+    --tnb-success-soft: #e3efe6;
     --tnb-danger: #b42318;
     --tnb-danger-soft: #fdecea;
     --tnb-warning: #7a5000;
-    --tnb-warning-soft: #fdf3d8;
-    --tnb-star: #b86e00;
-    --tnb-star-empty: #d3d9cf;
-    --tnb-shadow: 0 1px 2px rgb(32 36 31 / 0.05), 0 8px 24px -14px rgb(32 36 31 / 0.18);
-    --tnb-shadow-lift: 0 2px 4px rgb(32 36 31 / 0.06), 0 18px 36px -18px rgb(32 36 31 / 0.28);
+    --tnb-warning-soft: #f8ebd0;
+    --tnb-star: #a86400;
+    --tnb-star-empty: #ddd0c1;
+    --tnb-shadow: 0 1px 2px rgb(43 37 32 / 0.05), 0 8px 24px -14px rgb(43 37 32 / 0.2);
+    --tnb-shadow-lift: 0 2px 4px rgb(43 37 32 / 0.06), 0 18px 36px -18px rgb(43 37 32 / 0.3);
+    /* Motion tokens: mirror lib/motion.ts (DUR). */
     --dur-press: 120ms;
     --dur-hover: 180ms;
+    --dur-control: 180ms;
+    --dur-feedback: 220ms;
+    --dur-sheet: 240ms;
+    --dur-sheet-out: 180ms;
+    --dur-reveal: 320ms;
+    --dur-entrance: 560ms;
     color-scheme: light;
   }
 
   [data-theme='dark'] {
-    --tnb-bg: #111512;
-    --tnb-surface: #171b18;
-    --tnb-raised: #202722;
-    --tnb-text: #f3f4ee;
-    --tnb-text-2: #a9b2a8;
-    --tnb-border: #354138;
-    --tnb-border-strong: #4a584e;
-    --tnb-accent: #a6cfa6;
-    --tnb-accent-strong: #bcddbc;
-    --tnb-accent-soft: #1f3325;
-    --tnb-on-accent: #122116;
+    --tnb-bg: #1b1815;
+    --tnb-surface: #24201c;
+    --tnb-raised: #302923;
+    --tnb-text: #f6eee4;
+    --tnb-text-2: #bdb1a4;
+    --tnb-border: #544a40;
+    --tnb-border-strong: #958777; /* 4.6:1 on surface */
+    --tnb-focus: #d8bb93;
+    --tnb-accent: #d8bb93;
+    --tnb-accent-strong: #e6cfae;
+    --tnb-accent-soft: #423629;
+    --tnb-on-accent: #2a2018;
+    --tnb-success: #8fc79f;
+    --tnb-success-soft: #1f3326;
     --tnb-danger: #f19a8f;
     --tnb-danger-soft: #3a1f1c;
     --tnb-warning: #f2c46b;
-    --tnb-warning-soft: #362c18;
+    --tnb-warning-soft: #3a2f1e;
     --tnb-star: #e7b24a;
-    --tnb-star-empty: #3c473f;
+    --tnb-star-empty: #4a4038;
     --tnb-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -14px rgb(0 0 0 / 0.6);
     --tnb-shadow-lift: 0 2px 4px rgb(0 0 0 / 0.35), 0 18px 36px -18px rgb(0 0 0 / 0.7);
     color-scheme: dark;
@@ -122,9 +138,17 @@
 
   /* Visible keyboard focus everywhere, in both themes. */
   :focus-visible {
-    outline: 3px solid var(--tnb-accent);
+    outline: 3px solid var(--tnb-focus);
     outline-offset: 2px;
     border-radius: 6px;
+  }
+  /* Headings and <main> receive focus after navigation so screen readers
+     announce the new page; they are not controls, so no focus box. */
+  [data-page-heading]:focus,
+  [data-page-heading]:focus-visible,
+  main[tabindex='-1']:focus,
+  main[tabindex='-1']:focus-visible {
+    outline: none;
   }
   .on-night :focus-visible,
   .on-night:focus-visible {
@@ -312,6 +336,10 @@ html.theme-transition *::after {
   .card-interactive:hover .card-media > * {
     transform: scale(1.03);
   }
+  .card-interactive:active {
+    transform: translateY(-1px) scale(0.995);
+    transition-duration: var(--dur-press);
+  }
 
   .chip {
     display: inline-flex;
@@ -450,6 +478,29 @@ html.theme-transition *::after {
     opacity: 0;
   }
 }
+@keyframes hero-art {
+  from {
+    opacity: 0;
+    transform: scale(1.035);
+  }
+}
+@keyframes results-in {
+  from {
+    opacity: 0.35;
+    transform: translateY(6px);
+  }
+}
+@keyframes value-tint {
+  from {
+    color: var(--tnb-text);
+    background-color: var(--tnb-accent-soft);
+  }
+}
+@keyframes cart-receive {
+  40% {
+    transform: scale(1.14);
+  }
+}
 @keyframes page-in {
   from {
     opacity: 0.55;
@@ -501,20 +552,78 @@ html.theme-transition *::after {
 }
 
 @layer components {
+  /* Route change: lightweight, never fully transparent. */
   .anim-page {
-    animation: page-in 200ms var(--ease-out-soft);
+    animation: page-in var(--dur-control) var(--ease-out-soft);
   }
   .anim-fade-up {
-    animation: fade-up 240ms var(--ease-out-soft) backwards;
+    animation: fade-up var(--dur-feedback) var(--ease-out-soft) backwards;
   }
   .anim-rise {
-    animation: rise 520ms var(--ease-out-soft) backwards;
+    animation: rise var(--dur-entrance) var(--ease-out-soft) backwards;
   }
   .anim-fade {
-    animation: fade-in 220ms var(--ease-out-soft);
+    animation: fade-in var(--dur-feedback) var(--ease-out-soft);
   }
   .anim-pop {
-    animation: pop 240ms var(--ease-out-soft);
+    animation: pop var(--dur-feedback) var(--ease-out-soft);
+  }
+  /* First visit: art, eyebrow, heading, copy, search — about 560 ms end to end.
+     Text only travels (no fade), so it is readable from the first frame. */
+  .anim-hero-art {
+    animation: hero-art var(--dur-entrance) var(--ease-out-soft) backwards;
+  }
+  .hero-step-1 {
+    animation-delay: 40ms;
+  }
+  .hero-step-2 {
+    animation-delay: 90ms;
+    animation-duration: 450ms;
+  }
+  .hero-step-3 {
+    animation-delay: 140ms;
+    animation-duration: 420ms;
+  }
+  /* A new result set after a search/filter/page change. */
+  .anim-results {
+    animation: results-in var(--dur-feedback) var(--ease-out-soft) backwards;
+  }
+  /* A number the server just changed (budget left, quantity): short tint. */
+  .anim-value {
+    border-radius: 6px;
+    animation: value-tint 600ms var(--ease-out-soft);
+  }
+  /* Header cart icon when an added item arrives. */
+  .cart-receive {
+    animation: cart-receive 260ms var(--ease-out-soft);
+  }
+  .fly-ghost {
+    position: fixed;
+    z-index: 70;
+    pointer-events: none;
+    border-radius: 12px;
+    object-fit: cover;
+    background: var(--tnb-accent);
+    box-shadow: var(--tnb-shadow-lift);
+    will-change: transform, opacity;
+  }
+  span.fly-ghost {
+    border-radius: 999px;
+  }
+  /* Marks a curated reference photo (not the stall's own). */
+  .ref-badge {
+    position: absolute;
+    left: 0.5rem;
+    bottom: 0.5rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    background: rgb(23 17 13 / 0.74);
+    color: #f8f1e7;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1.5;
+    pointer-events: none;
   }
   /* Scroll reveal: hidden state only after JS marks it; always shown by a timeout fallback. */
   .reveal-pending {
@@ -525,56 +634,73 @@ html.theme-transition *::after {
     opacity: 1;
     transform: none;
     transition:
-      opacity 400ms var(--ease-out-soft),
-      transform 400ms var(--ease-out-soft);
+      opacity var(--dur-reveal) var(--ease-out-soft),
+      transform var(--dur-reveal) var(--ease-out-soft);
   }
   .overlay[data-state='open'] {
-    animation: fade-in 200ms var(--ease-out-soft);
+    animation: fade-in var(--dur-control) var(--ease-out-soft);
   }
   .overlay[data-state='closed'] {
-    animation: fade-out 160ms ease-in forwards;
+    animation: fade-out var(--dur-sheet-out) ease-in forwards;
   }
   .sheet-right[data-state='open'] {
-    animation: sheet-in-right 240ms var(--ease-out-soft);
+    animation: sheet-in-right var(--dur-sheet) var(--ease-out-soft);
   }
   .sheet-right[data-state='closed'] {
-    animation: sheet-out-right 180ms ease-in forwards;
+    animation: sheet-out-right var(--dur-sheet-out) ease-in forwards;
   }
   .sheet-bottom[data-state='open'] {
-    animation: sheet-in-bottom 240ms var(--ease-out-soft);
+    animation: sheet-in-bottom var(--dur-sheet) var(--ease-out-soft);
   }
   .sheet-bottom[data-state='closed'] {
-    animation: sheet-out-bottom 180ms ease-in forwards;
+    animation: sheet-out-bottom var(--dur-sheet-out) ease-in forwards;
   }
   .dialog-center {
     transform: translate(-50%, -50%);
   }
   .dialog-center[data-state='open'] {
-    animation: dialog-in 220ms var(--ease-out-soft);
+    animation: dialog-in var(--dur-feedback) var(--ease-out-soft);
   }
   .dialog-center[data-state='closed'] {
-    animation: dialog-out 160ms ease-in forwards;
+    animation: dialog-out var(--dur-sheet-out) ease-in forwards;
   }
 }
 
-/* Respect "reduce motion": no shimmer, no lifts, no scaling, no colour fades. */
+/* Reduce motion: no travel, scaling, shimmer or flight. Fades, colour
+   changes and state feedback stay, and every element still ends visible. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+  html {
     scroll-behavior: auto !important;
   }
-  html.theme-transition,
-  html.theme-transition * {
-    transition: none !important;
+  .anim-fade-up,
+  .anim-results,
+  .anim-hero-art,
+  .sheet-right[data-state='open'],
+  .sheet-bottom[data-state='open'],
+  .dialog-center[data-state='open'] {
+    animation-name: fade-in !important;
+  }
+  .sheet-right[data-state='closed'],
+  .sheet-bottom[data-state='closed'],
+  .dialog-center[data-state='closed'] {
+    animation-name: fade-out !important;
+  }
+  .anim-rise,
+  .anim-pop,
+  .cart-receive,
+  .skeleton {
+    animation: none !important;
+  }
+  .fly-ghost {
+    display: none !important;
   }
   .card-interactive:hover,
   .card-interactive:focus-within,
+  .card-interactive:active,
   .card-interactive:hover .card-media > *,
   .btn:active:not(:disabled),
   .reveal-pending {
     transform: none !important;
   }
 }
+

@@ -135,7 +135,7 @@ export function MarketDetail() {
                   <li key={t.dish_id}>
                     <Link to={`/dishes/${t.dish_id}?market=${market.market_id}`} className="card card-interactive flex h-full items-center gap-4 p-3">
                       <span className="card-media h-20 w-20 shrink-0 overflow-hidden rounded-xl">
-                        <ListingPhoto coverKey={t.photo_key} alt={`${t.dish_name}${t.photo_stall ? ` from ${t.photo_stall}` : ''}`} compact />
+                        <ListingPhoto coverKey={t.photo_key} refPhoto={t.ref_photo} refCredit={t.ref_credit} alt={`${t.dish_name}${t.photo_stall ? ` from ${t.photo_stall}` : ''}`} compact />
                       </span>
                       <span className="min-w-0">
                         <span className="block text-lg leading-snug font-bold">{t.dish_name}</span>

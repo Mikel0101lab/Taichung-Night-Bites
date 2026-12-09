@@ -6,6 +6,10 @@ import {
   MENU_ITEM_RATINGS_SUBQUERY,
   MIN_REVIEWS_FOR_RANKING,
   PUBLIC_LISTING,
+  REF_PHOTO_COLUMNS,
+  REF_PHOTO_JOIN,
+  compareDish,
+  compareDishOptions,
   dishesWithinBudget,
   dishesWithoutPeanutsInMarket,
   exploreDishes,
@@ -31,7 +35,8 @@ const LISTING_CARD = `
   COALESCE(mi.description, d.description) AS description,
   d.dish_id, d.dish_name, d.category,
   r.avg_rating, COALESCE(r.review_count, 0) AS review_count,
-  c.storage_key AS cover_key, c.alt_text AS cover_alt`;
+  c.storage_key AS cover_key, c.alt_text AS cover_alt,
+  ${REF_PHOTO_COLUMNS}`;
 
 // ---------------------------------------------------------------- markets
 publicRouter.get('/markets', async (_req, res) => {
@@ -63,6 +68,7 @@ publicRouter.get('/markets/:id', async (req, res) => {
      JOIN Dish d  ON d.dish_id  = mi.dish_id
      LEFT JOIN (${MENU_ITEM_RATINGS_SUBQUERY}) r ON r.menu_item_id = mi.menu_item_id
      LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
+     ${REF_PHOTO_JOIN}
      WHERE s.market_id = ? AND ${PUBLIC_LISTING}
      ORDER BY item_name`,
     [id],
@@ -124,6 +130,7 @@ publicRouter.get('/stalls/:id', async (req, res) => {
      JOIN Dish d ON d.dish_id = mi.dish_id
      LEFT JOIN (${MENU_ITEM_RATINGS_SUBQUERY}) r ON r.menu_item_id = mi.menu_item_id
      LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
+     ${REF_PHOTO_JOIN}
      WHERE mi.stall_id = ? AND ${PUBLIC_LISTING}
      ORDER BY mi.is_available DESC, item_name`,
     [id],
@@ -178,13 +185,15 @@ publicRouter.get('/dishes/:id', async (req, res) => {
             s.stall_id, s.stall_name, s.location_note,
             m.market_id, m.name AS market_name,
             r.avg_rating, COALESCE(r.review_count, 0) AS review_count,
-            c.storage_key AS cover_key, c.alt_text AS cover_alt
+            c.storage_key AS cover_key, c.alt_text AS cover_alt,
+            ${REF_PHOTO_COLUMNS}
      FROM Menu_Item mi
      JOIN Dish d   ON d.dish_id   = mi.dish_id
      JOIN Stall s  ON s.stall_id  = mi.stall_id
      JOIN Market m ON m.market_id = s.market_id
      LEFT JOIN (${MENU_ITEM_RATINGS_SUBQUERY}) r ON r.menu_item_id = mi.menu_item_id
      LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
+     ${REF_PHOTO_JOIN}
      WHERE mi.dish_id = ? AND ${PUBLIC_LISTING}
      ORDER BY mi.price_ntd, s.stall_name`,
     [id],
@@ -220,11 +229,14 @@ async function loadPublicItem(id: number) {
             mi.description AS listing_description,
             d.dish_id, d.dish_name, d.description, d.category,
             s.stall_id, s.stall_name, s.location_note, s.owner_user_id,
-            m.market_id, m.name AS market_name
+            m.market_id, m.name AS market_name,
+            rp.file_base AS ref_photo, rp.alt_text AS ref_alt, rp.width AS ref_width, rp.height AS ref_height,
+            rp.credit AS ref_credit, rp.source_url AS ref_source
      FROM Menu_Item mi
      JOIN Dish d   ON d.dish_id   = mi.dish_id
      JOIN Stall s  ON s.stall_id  = mi.stall_id
      JOIN Market m ON m.market_id = s.market_id
+     ${REF_PHOTO_JOIN}
      WHERE mi.menu_item_id = ? AND ${PUBLIC_LISTING}`,
     [id],
   );
@@ -286,18 +298,14 @@ publicRouter.get('/menu-items/:id/reviews', async (req, res) => {
 /** Individual listings, optionally at or below a price (budget planner). */
 publicRouter.get('/offers', async (req, res) => {
   const f = offersQuery.parse(req.query);
-  const rows = await offers({
-    maxPrice: f.max_price,
-    marketId: f.market,
-    category: f.category,
-    q: f.q || undefined,
-    sort: f.sort,
-    page: f.page,
-    pageSize: f.pageSize,
-  });
+  const filters = { maxPrice: f.max_price, marketId: f.market, category: f.category, q: f.q || undefined, sort: f.sort };
+  const rows = await offers({ ...filters, page: f.page, pageSize: f.pageSize });
+  // A page past the end (the set shrank, or a stale link) still reports the
+  // real total, so the client can step back instead of showing "no bites".
+  const total = rows.length ? rows[0].total_count : f.page > 1 ? ((await offers({ ...filters, page: 1, pageSize: 1 }))[0]?.total_count ?? 0) : 0;
   res.json({
     offers: rows.map(({ total_count: _t, ...o }) => o),
-    total: rows[0]?.total_count ?? 0,
+    total,
     page: f.page,
     pageSize: f.pageSize,
   });
@@ -310,6 +318,21 @@ publicRouter.get('/ingredients', async (_req, res) => {
 });
 
 // ---------------------------------------------------------------- compare
+/** Dish picker for Compare: stall counts follow the chosen market scope. */
+publicRouter.get('/compare/dishes', async (req, res) => {
+  const { market } = marketScopeQuery.parse(req.query);
+  res.json({ dishes: await compareDishOptions(market), market_id: market ?? null });
+});
+
+/** One dish in one scope: rows, price summary and market badges agree. */
+publicRouter.get('/compare/dishes/:id', async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  const { market } = marketScopeQuery.parse(req.query);
+  const dish = await selectOne(`SELECT dish_id, dish_name, category FROM Dish WHERE dish_id = ?`, [id]);
+  if (!dish) throw notFound('Dish');
+  res.json({ dish, market_id: market ?? null, ...(await compareDish(id, market)) });
+});
+
 publicRouter.get('/compare/budget', async (req, res) => {
   const { min, max, market } = budgetQuery.parse(req.query);
   const low = Math.min(min, max);

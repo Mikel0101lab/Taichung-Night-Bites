@@ -2,6 +2,7 @@
  * Reset a DEVELOPMENT or TEST database: drop it, recreate it, then
  *
  *   dev  (npm run db:reset):      schema.sql -> migrations -> seed.sql
+ *                                 -> demo-expansion.sql -> reference-photos.sql
  *   test (npm run db:test-setup): schema.sql -> test-fixture.sql (legacy shape)
  *                                 -> migrations -> test-fixture-upgrade.sql
  *
@@ -19,6 +20,7 @@ import bcrypt from 'bcryptjs';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
+import { applyDemoData } from './db-seed-demo.js';
 import { applyMigrations } from './migrations.js';
 
 // apps/api/src/scripts -> repository root
@@ -74,7 +76,8 @@ export async function resetDatabase(opts: { test: boolean; quiet?: boolean }) {
     } else {
       await applyMigrations(conn, repoRoot, log);
       await conn.query(read('seed.sql'));
-      log('Loaded demo seed.');
+      await applyDemoData(conn, undefined);
+      log('Loaded demo seed, demo expansion and reference photos.');
     }
 
     const cost = opts.test ? 4 : 12;

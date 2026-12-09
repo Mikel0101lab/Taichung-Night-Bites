@@ -5,7 +5,7 @@ import { requireUser } from '../auth.js';
 import { config } from '../config.js';
 import { execute, select, selectOne, withTransaction } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
-import { COVER_SUBQUERY, PUBLIC_LISTING } from '../sql/queries.js';
+import { COVER_SUBQUERY, PUBLIC_LISTING, REF_PHOTO_JOIN } from '../sql/queries.js';
 import { MAX_QUANTITY, budgetBody, cartAddBody, cartQuantityBody, idParam } from '../validate.js';
 
 /**
@@ -57,6 +57,7 @@ interface LineRow {
   market_id: number;
   market_name: string;
   cover_key: string | null;
+  ref_photo: string | null;
   is_public: number;
   is_available: number;
 }
@@ -66,7 +67,7 @@ async function loadLines(cartId: number, conn?: PoolConnection) {
     `SELECT ci.cart_item_id, ci.menu_item_id, ci.quantity, ci.acknowledged_price_ntd,
             mi.price_ntd, COALESCE(mi.display_name, d.dish_name) AS item_name, d.category,
             s.stall_id, s.stall_name, m.market_id, m.name AS market_name,
-            c.storage_key AS cover_key,
+            c.storage_key AS cover_key, rp.file_base AS ref_photo,
             (${PUBLIC_LISTING}) AS is_public, mi.is_available
      FROM Budget_Cart_Item ci
      JOIN Menu_Item mi ON mi.menu_item_id = ci.menu_item_id
@@ -74,6 +75,7 @@ async function loadLines(cartId: number, conn?: PoolConnection) {
      JOIN Stall s  ON s.stall_id  = mi.stall_id
      JOIN Market m ON m.market_id = s.market_id
      LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
+     ${REF_PHOTO_JOIN}
      WHERE ci.cart_id = ?
      ORDER BY ci.added_at, ci.cart_item_id`,
     [cartId],
@@ -98,6 +100,7 @@ export function summarize(budget: number, lines: LineRow[]) {
       market_id: l.market_id,
       market_name: l.market_name,
       cover_key: l.is_public ? l.cover_key : null,
+      ref_photo: l.is_public ? l.ref_photo : null,
       price_ntd: price,
       acknowledged_price_ntd: l.acknowledged_price_ntd,
       available,

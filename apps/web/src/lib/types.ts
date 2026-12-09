@@ -35,6 +35,8 @@ export interface MenuItemPreview {
   avg_rating: number | null;
   review_count: number;
   cover_key: string | null;
+  ref_photo?: string | null;
+  ref_credit?: string | null;
   cover_alt: string | null;
 }
 
@@ -64,6 +66,8 @@ export interface RatedBite {
   min_price: number;
   listing_count: number;
   photo_key: string | null;
+  ref_photo?: string | null;
+  ref_credit?: string | null;
   photo_stall: string | null;
 }
 
@@ -83,6 +87,8 @@ export interface ExploreDish {
   has_peanut: number;
   matched_stalls: string[];
   photo_key: string | null;
+  ref_photo?: string | null;
+  ref_credit?: string | null;
   photo_stall: string | null;
 }
 
@@ -109,6 +115,8 @@ export interface Offer {
   avg_rating: number | null;
   review_count: number;
   cover_key: string | null;
+  ref_photo?: string | null;
+  ref_credit?: string | null;
   cover_alt?: string | null;
 }
 
@@ -143,6 +151,8 @@ export interface CartLine {
   market_id: number;
   market_name: string;
   cover_key: string | null;
+  ref_photo?: string | null;
+  ref_credit?: string | null;
   price_ntd: number | null;
   acknowledged_price_ntd: number;
   available: boolean;

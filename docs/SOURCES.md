@@ -1,6 +1,6 @@
 # Sources and data honesty
 
-**All stalls, dishes, prices, reviews, users and contact details in the seed data are fictional sample data.** The site says so in the footer and on the Credits page.
+**All stalls, dishes, prices, reviews, users and contact details in the seed data are fictional sample data.** The site says so in the footer. (Update 2 removed the public Credits page; image provenance is kept in this repository instead, see below.)
 
 ## Market addresses
 
@@ -20,10 +20,16 @@ Descriptions, opening hours, open days, transport notes and coordinates are stil
 
 ## Images
 
+There is no public credits page any more (Update 2, U2-09). Provenance for every image the site ships is recorded here and in `docs/MEDIA_SOURCES.csv`. Reference photos still carry their creator and licence next to the photo on the item page, because their licences ask for attribution.
+
 | Image | Source | Licence |
 |---|---|---|
-| Market photos (`apps/web/public/images/markets/`) | Supplied by the site owner with the upgrade brief | No licence is asserted here. The site credits them as "Photo supplied by the site owner". Confirm you have the right to publish them before a public launch. |
-| Dish cartoons (`components/DishArt.tsx`) | Original SVG drawn in code for this site | Original work; shown on the homepage only and never presented as a stall's real food |
-| Menu photos | Uploaded by stall owners through the owner area | Owners upload their own photos; until they do, the site shows "Photo coming soon" |
+| Home hero and sign-in panel illustrations (`apps/web/public/images/illustrations/`) | Original flat-vector cartoons drawn by a script written for this project (`tools/illustrations/draw.py`), rendered to WebP by `tools/illustrations/render.mjs`. Loosely based on the supplied Fengjia and Yizhong street photos (lanterns, awnings, crowds). Not AI-generated, not traced from a photo, no text, logos or brands. | Original work for this site |
+| Dish reference photos (`apps/web/public/images/dishes/`, 26 dishes) | Wikimedia Commons, chosen by hand after viewing every candidate; downloaded through the Commons API by `tools/dish-photos/fetch.py`, resized (not cropped or edited) by `tools/dish-photos/build.mjs` | CC0, public domain, CC BY 2.0/4.0 or CC BY-SA 2.0/3.0/4.0, per photo in `docs/MEDIA_SOURCES.csv` (creator, licence, source page). Shown only for listings without their own photo, always labelled "Reference photo" with the credit and a Source link. |
+| Market photos (`apps/web/public/images/markets/`) | Supplied by the site owner with the upgrade brief | No licence is asserted here. Confirm you have the right to publish them before a public launch. |
+| Dish cartoons (`components/DishArt.tsx`) | Original SVG drawn in code for this site | Original work; a fallback where a dish has no photo |
+| Menu photos | Uploaded by Stall Owners through the Stall Owner area | Owners upload their own photos. An owner photo always replaces the reference photo. |
 
-The asset manifest is `apps/web/src/content/assets.ts`.
+Five seeded dishes have **no** reference photo because no accurate, licence-compatible photo was found: Brown Sugar Pearl Milk, Fried Shrimp Rolls, Passion Fruit Green Tea, Taiwanese Pickled Cabbage and Torched Beef Cubes (reasons in `docs/MEDIA_SOURCES.csv`). Their listings show "Photo coming soon" until a stall uploads one; no photo of a different food was substituted.
+
+The asset manifest is `apps/web/src/content/assets.ts`. `npm run media:audit` reports which image every public listing resolves to and checks that each file exists (add `-- --http http://localhost:5173` to request every URL); its last output is `docs/MEDIA_AUDIT.md`.

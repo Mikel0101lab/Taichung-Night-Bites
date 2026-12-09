@@ -2,19 +2,49 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ReceiptText, Wallet } from 'lucide-react';
 import { EmptyState, ErrorState, PageIntro, Skeleton } from '../components/ui';
-import { OffersList, type DishDetailData } from './DishDetail';
+import { OffersList } from './DishDetail';
 import { qs } from '../lib/api';
-import { useApi } from '../lib/useApi';
+import { LIVE_REFRESH_MS, useApi } from '../lib/useApi';
 import { categoryLabel, formatNT, plural } from '../lib/format';
-import type { ExploreDish, Market } from '../lib/types';
+import type { Category, ExploreDish, Market, Offer } from '../lib/types';
 
-function Receipt({ dishId, market }: { dishId: string; market: string }) {
-  const { data, error, loading, reload } = useApi<DishDetailData>(`/dishes/${dishId}${qs({ market })}`);
-  if (error) return <ErrorState error={error} onRetry={reload} />;
-  if (loading && !data) return <Skeleton className="h-96" />;
-  const { dish, offers, stats, markets } = data!;
+interface CompareOption {
+  dish_id: number;
+  dish_name: string;
+  category: string;
+  stall_count: number;
+  total_stall_count: number;
+}
+interface CompareData {
+  dish: { dish_id: number; dish_name: string; category: Category };
+  market_id: number | null;
+  offers: Offer[];
+  stats: { stall_count: number; listing_count: number; min_price: number | null; max_price: number | null; avg_price: number | null };
+  markets: { market_id: number; name: string; stall_count: number }[];
+}
+
+/** "1 stall", "2 stalls", or the empty wording for a market with none. */
+export function stallCountLabel(n: number, inMarket: boolean) {
+  if (n === 0) return inMarket ? 'No stalls in this market' : 'No stalls';
+  return plural(n, 'stall');
+}
+
+function Receipt({ dishId, market, onAllMarkets }: { dishId: string; market: string; onAllMarkets: () => void }) {
+  const { data, error, reload } = useApi<CompareData>(`/compare/dishes/${dishId}${qs({ market })}`, { refreshMs: LIVE_REFRESH_MS });
+  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
+  // While a new dish or market loads, never show the previous scope's numbers.
+  const current = data && String(data.dish.dish_id) === dishId && String(data.market_id ?? '') === market;
+  if (!current)
+    return (
+      <div className="mt-6" aria-busy="true">
+        <p className="sr-only" role="status">
+          Loading prices…
+        </p>
+        <Skeleton className="h-80" />
+      </div>
+    );
+  const { dish, offers, stats, markets } = data;
   const scope = markets.find((m) => String(m.market_id) === market)?.name ?? 'All markets';
-  const shown = market ? offers.filter((o) => String(o.market_id) === market) : offers;
 
   return (
     <div key={`${dishId}-${market}`} className="anim-fade-up receipt mt-6 px-5 py-8 md:px-10">
@@ -24,13 +54,30 @@ function Receipt({ dishId, market }: { dishId: string; market: string }) {
         <p className="mt-1 text-sm text-muted">
           {categoryLabel(dish.category)} · scope: <strong className="text-fg">{scope}</strong>
         </p>
+        <p className="mt-3 text-lg font-semibold" role="status" aria-live="polite">
+          {stats.stall_count === 0 ? (market ? `No stalls in ${scope} sell this dish right now` : 'No stalls sell this dish right now') : `${stallCountLabel(stats.stall_count, !!market)}${market ? ` in ${scope}` : ' across all markets'}`}
+        </p>
+        <ul className="mt-3 flex flex-wrap justify-center gap-2" aria-label="Stalls per market">
+          {markets.map((m) => (
+            <li key={m.market_id} className={`chip ${String(m.market_id) === market ? 'chip-accent' : ''} ${m.stall_count === 0 ? 'opacity-60' : ''}`}>
+              {m.name.replace(' Night Market', '')} · {m.stall_count}
+            </li>
+          ))}
+        </ul>
       </div>
       <hr className="receipt-rule my-6" />
-      {shown.length === 0 ? (
-        <p className="text-center text-muted">No stall sells this dish in {scope}.</p>
+      {offers.length === 0 ? (
+        <div className="text-center">
+          <p className="text-muted">No stall in {scope} lists {dish.dish_name} at the moment. The count updates by itself when one does.</p>
+          {market && (
+            <button type="button" className="btn btn-secondary mt-4" onClick={onAllMarkets}>
+              Compare across all markets
+            </button>
+          )}
+        </div>
       ) : (
         <>
-          <OffersList offers={shown} compact />
+          <OffersList offers={offers} compact />
           <hr className="receipt-rule my-6" />
           <dl className="tabular mx-auto max-w-md space-y-2 text-[1.02rem]">
             <div className="flex justify-between">
@@ -46,7 +93,7 @@ function Receipt({ dishId, market }: { dishId: string; market: string }) {
               <dd className="text-2xl font-bold">{formatNT(stats.avg_price)}</dd>
             </div>
             <p className="pt-1 text-center text-sm text-muted">
-              Mean of {plural(stats.listing_count, 'stall listing')} in {scope}. Reviews do not affect prices.
+              Mean of {plural(stats.listing_count, 'listing')} from {plural(stats.stall_count, 'stall')} in {scope}. Reviews do not affect prices.
             </p>
           </dl>
           <div className="mt-6 text-center">
@@ -170,10 +217,13 @@ export default function Compare() {
   const [sp, setSp] = useSearchParams();
   const dishId = sp.get('dish') ?? '';
   const market = sp.get('market') ?? '';
-  const dishes = useApi<{ dishes: ExploreDish[] }>('/dishes?sort=name&pageSize=48');
+  const dishes = useApi<{ dishes: CompareOption[]; market_id: number | null }>(`/compare/dishes${qs({ market })}`, { refreshMs: LIVE_REFRESH_MS });
   const markets = useApi<{ markets: Market[] }>('/markets');
   const list = dishes.data?.dishes ?? [];
-  const selected = dishId || (list[0] ? String(list.find((d) => d.listing_count > 1)?.dish_id ?? list[0].dish_id) : '');
+  // Counts in the labels must belong to the market chosen right now.
+  const countsCurrent = String(dishes.data?.market_id ?? '') === market;
+  const selected = dishId || (list[0] ? String(list.find((d) => d.total_stall_count > 1)?.dish_id ?? list[0].dish_id) : '');
+  const selectedMissing = !!selected && !!dishes.data && !list.some((d) => String(d.dish_id) === selected);
 
   const update = (key: string, value: string) => {
     const next = new URLSearchParams(sp);
@@ -185,7 +235,8 @@ export default function Compare() {
   return (
     <div className="container-page">
       <PageIntro eyebrow="Compare prices" title="Same dish, different stalls">
-        Pick a dish to line up every stall that sells it, with each stall’s own price.
+        Pick a dish to line up every stall that sells it, with each stall’s own price. Counts follow the market you choose and refresh on their own
+        when stalls add or change a listing.
       </PageIntro>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:max-w-3xl">
@@ -196,9 +247,10 @@ export default function Compare() {
           <select id="cmp-dish" className="input" value={selected} onChange={(e) => update('dish', e.target.value)} disabled={!list.length}>
             {list.map((d) => (
               <option key={d.dish_id} value={d.dish_id}>
-                {d.dish_name} ({plural(d.listing_count, 'stall')})
+                {countsCurrent ? `${d.dish_name} (${stallCountLabel(d.stall_count, !!market)})` : d.dish_name}
               </option>
             ))}
+            {selectedMissing && <option value={selected}>Selected dish (not listed right now)</option>}
           </select>
         </div>
         <div>
@@ -220,7 +272,7 @@ export default function Compare() {
         {dishes.error ? (
           <ErrorState error={dishes.error} onRetry={dishes.reload} />
         ) : selected ? (
-          <Receipt dishId={selected} market={market} />
+          <Receipt dishId={selected} market={market} onAllMarkets={() => update('market', '')} />
         ) : (
           <div className="mt-6 flex items-center gap-3 text-muted">
             <ReceiptText aria-hidden="true" /> Loading dishes…

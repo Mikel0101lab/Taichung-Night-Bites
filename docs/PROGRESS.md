@@ -1,6 +1,6 @@
 # Progress
 
-Last updated 9 December 2026. The upgrade brief's R1–R10 checklist, with locations and evidence, is in [UPGRADE_CHECKLIST.md](UPGRADE_CHECKLIST.md).
+Last updated 9 December 2026. **Update 2 (U2-01 … U2-09) is the current work: see [UPDATE_2_PROGRESS.md](UPDATE_2_PROGRESS.md) for status and the next task.** This file records the earlier upgrade; parts of it (green palette, Credits page, "Store owner") were replaced by Update 2. The upgrade brief's R1–R10 checklist is in [UPGRADE_CHECKLIST.md](UPGRADE_CHECKLIST.md).
 
 ## What changed in the upgrade
 

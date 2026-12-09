@@ -47,10 +47,16 @@ test('guest can browse, filter, compare, and read reviews', async ({ page }) => 
 });
 
 test('deep links load directly', async ({ page }) => {
-  for (const path of ['/markets/2', '/stalls/1', '/dishes/1?market=1', '/menu-items/1', '/compare?dish=5', '/plan', '/credits']) {
+  for (const path of ['/markets/2', '/stalls/1', '/dishes/1?market=1', '/menu-items/1', '/compare?dish=5', '/plan']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   }
+});
+
+test('the old credits page is gone and the footer no longer links to it', async ({ page }) => {
+  await page.goto('/credits');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This stall has packed up');
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: /credits/i })).toHaveCount(0);
 });
 
 test('guests are asked to sign in before planning, and the server agrees', async ({ page }) => {
@@ -137,7 +143,7 @@ test('non-admins cannot use the admin area', async ({ page }) => {
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'Administrators only' })).toBeVisible();
   await page.goto('/owner');
-  await expect(page.getByRole('heading', { name: 'For store owners' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'For Stall Owners' })).toBeVisible();
   expect((await page.request.get('/api/owner/overview')).status()).toBe(403);
 });
 
@@ -175,5 +181,71 @@ test.describe('reduced motion', () => {
     const h1 = page.getByRole('heading', { level: 1 });
     await expect(h1).toBeVisible();
     expect(Number(await h1.evaluate((el) => getComputedStyle(el).opacity))).toBe(1);
+  });
+
+  test('travel and scaling are dropped while fades remain', async ({ page }) => {
+    await page.goto('/');
+    const motion = await page.evaluate(() => ({
+      art: getComputedStyle(document.querySelector('.anim-hero-art')!).animationName,
+      heading: getComputedStyle(document.querySelector('h1.anim-rise')!).animationName,
+      transform: getComputedStyle(document.querySelector('h1.anim-rise')!).transform,
+    }));
+    expect(motion).toEqual({ art: 'fade-in', heading: 'none', transform: 'none' });
+  });
+});
+
+test.describe('Update 2 look', () => {
+  test('beige and white palette in light theme, warm dark palette in dark theme', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.addInitScript(() => localStorage.removeItem('tnb-theme'));
+    await page.goto('/explore');
+    const colours = () =>
+      page.evaluate(() => {
+        const card = [...document.querySelectorAll('.card')].find((el) => el.getBoundingClientRect().width > 0);
+        const html = getComputedStyle(document.documentElement).backgroundColor;
+        const body = getComputedStyle(document.body).backgroundColor;
+        return { page: body === 'rgba(0, 0, 0, 0)' ? html : body, card: card ? getComputedStyle(card).backgroundColor : null };
+      });
+    await expect(page.locator('.card').filter({ visible: true }).first()).toBeVisible();
+    expect(await colours()).toEqual({ page: 'rgb(245, 239, 230)', card: 'rgb(255, 255, 255)' });
+    await page.getByRole('button', { name: 'Dark theme' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect.poll(colours).toEqual({ page: 'rgb(27, 24, 21)', card: 'rgb(36, 32, 28)' });
+  });
+
+  test('hero and sign-in panel use the illustrations, with real HTML text on top', async ({ page, isMobile }) => {
+    await page.goto('/');
+    const hero = page.locator('img.anim-hero-art');
+    await expect(hero).toHaveAttribute('src', /night-market-hero/);
+    expect(await hero.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Find your next favorite bite');
+    await page.goto('/account');
+    // The side panel belongs to the wide sign-in layout; phones get the form alone.
+    test.skip(isMobile, 'The sign-in illustration panel is shown from 1024px up.');
+    const panel = page.locator('img[src*="night-market-review-panel"]');
+    await expect(panel).toBeVisible();
+    expect(await panel.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect(page.getByText('so the next newcomer knows where to queue')).toBeVisible();
+  });
+
+  test('a listing without its own photo shows a labelled, credited reference photo', async ({ page }) => {
+    await page.goto('/compare');
+    const res = await page.request.get('/api/offers?max_price=1000&pageSize=48');
+    const offer = (await res.json()).offers.find((o: { cover_key: string | null; ref_photo: string | null }) => !o.cover_key && o.ref_photo);
+    expect(offer).toBeTruthy();
+    await page.goto(`/menu-items/${offer.menu_item_id}`);
+    const figure = page.locator('figure').filter({ hasText: 'Reference photo' }).first();
+    await expect(figure).toBeVisible();
+    await expect(figure).toContainText('via Wikimedia Commons');
+    await expect(figure.getByRole('link', { name: /Source/ })).toHaveAttribute('href', /commons\.wikimedia\.org/);
+    const img = figure.locator('img');
+    await expect(img).toHaveAttribute('src', new RegExp(`/images/dishes/${offer.ref_photo}-1200\\.webp`));
+    expect(await img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+  });
+
+  test('the account type is called Stall Owner, never Store owner', async ({ page }) => {
+    await page.goto('/account');
+    await expect(page.getByText('Stall Owner', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(/store owner/i)).toHaveCount(0);
   });
 });

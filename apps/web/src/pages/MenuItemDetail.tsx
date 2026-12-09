@@ -39,6 +39,12 @@ interface ItemData {
     location_note: string | null;
     market_id: number;
     market_name: string;
+    ref_photo: string | null;
+    ref_alt: string | null;
+    ref_width: number | null;
+    ref_height: number | null;
+    ref_credit: string | null;
+    ref_source: string | null;
   };
   ingredients: Ingredient[];
   images: GalleryImage[];
@@ -189,9 +195,9 @@ function ReviewArea({ data, onChanged }: { data: ItemData; onChanged: () => void
         <Store size={22} className="mt-1 shrink-0 text-accent" aria-hidden="true" />
         <div>
           <h3 className="text-xl">This is your stall</h3>
-          <p className="mt-1 text-muted">Owners can’t review their own listings, so ratings stay independent. You can manage this item in the owner area.</p>
+          <p className="mt-1 text-muted">Owners can’t review their own listings, so ratings stay independent. You can manage this item in the Stall Owner area.</p>
           <Link to="/owner" className="link mt-2 inline-block">
-            Open the owner area
+            Open the Stall Owner area
           </Link>
         </div>
       </div>
@@ -280,7 +286,22 @@ export default function MenuItemDetail() {
       />
       <div className="grid gap-8 pt-8 lg:grid-cols-[1fr_1.15fr] lg:gap-12 [&>*]:min-w-0">
         <div>
-          <Gallery images={data.images} name={`${item.item_name} at ${item.stall_name}`} />
+          <Gallery
+            images={data.images}
+            name={`${item.item_name} at ${item.stall_name}`}
+            reference={
+              item.ref_photo
+                ? {
+                    base: item.ref_photo,
+                    alt: item.ref_alt ?? item.dish_name,
+                    width: item.ref_width ?? 1200,
+                    height: item.ref_height ?? 900,
+                    credit: item.ref_credit,
+                    source: item.ref_source,
+                  }
+                : null
+            }
+          />
           {data.images.length > 0 && <p className="mt-2 text-xs text-muted">Photos uploaded by {item.stall_name}.</p>}
         </div>
         <div>

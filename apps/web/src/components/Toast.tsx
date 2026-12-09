@@ -31,7 +31,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             className="anim-fade-up pointer-events-auto flex max-w-md items-start gap-2.5 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-medium shadow-lg"
           >
             {t.kind === 'success' ? (
-              <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
+              <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-success" aria-hidden="true" />
             ) : (
               <AlertTriangle size={18} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
             )}

@@ -12,6 +12,8 @@
     "db:reset": "tsx src/scripts/db-reset.ts",
     "db:test-setup": "tsx src/scripts/db-reset.ts --test",
     "db:migrate": "tsx src/scripts/db-migrate.ts",
+    "db:seed-demo": "tsx src/scripts/db-seed-demo.ts",
+    "media:audit": "tsx src/scripts/media-audit.ts",
     "media:cleanup": "tsx src/scripts/media-cleanup.ts"
   },
   "dependencies": {

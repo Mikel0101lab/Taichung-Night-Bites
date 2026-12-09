@@ -1,5 +1,5 @@
 /**
- * Store-owner area (/owner). Loaded as a separate chunk.
+ * Stall Owner area (/owner). Loaded as a separate chunk. (Internal role: 'owner'.)
  *
  * Every action is checked again by the server (requireOwner plus an
  * ownership check on each stall, listing, and photo). This UI only makes
@@ -789,6 +789,47 @@ interface CatalogDish {
   dish_id: number;
   dish_name: string;
   category: Category;
+  aliases?: string | null;
+  stall_count?: number;
+}
+
+/** "Bubble-Milk  Tea" -> "bubblemilktea"; also folds full-width characters. */
+const normalizeName = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, '');
+const aliasList = (d: CatalogDish) => (d.aliases ?? '').split(',').map((a) => a.trim()).filter(Boolean);
+
+/** Catalog dishes whose name or alias contains the search text. */
+function searchDishes(dishes: CatalogDish[], query: string) {
+  const q = normalizeName(query);
+  if (!q) return dishes.map((d) => ({ dish: d, via: null as string | null }));
+  const out: { dish: CatalogDish; via: string | null }[] = [];
+  for (const d of dishes) {
+    if (normalizeName(d.dish_name).includes(q)) out.push({ dish: d, via: null });
+    else {
+      const alias = aliasList(d).find((a) => normalizeName(a).includes(q));
+      if (alias) out.push({ dish: d, via: alias });
+    }
+  }
+  return out;
+}
+
+/**
+ * Existing dishes that look like the new name: same normalized text, one
+ * containing the other, or a shared word of 4+ letters. Only a suggestion:
+ * "Pork noodles" and "Beef noodles" both show, and the owner decides.
+ */
+function similarDishes(dishes: CatalogDish[], name: string) {
+  const q = normalizeName(name);
+  if (q.length < 3) return [];
+  const words = name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4);
+  return dishes.filter((d) => {
+    const names = [d.dish_name, ...aliasList(d)];
+    return names.some((n) => {
+      const nn = normalizeName(n);
+      if (nn === q || nn.includes(q) || q.includes(nn)) return true;
+      const theirs = n.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+      return words.some((w) => theirs.includes(w));
+    });
+  });
 }
 
 function ItemEditor() {
@@ -801,6 +842,7 @@ function ItemEditor() {
   const dishes = useApi<{ dishes: CatalogDish[] }>(isNew ? '/owner/dishes' : null);
   const a = useAction();
   const [dishMode, setDishMode] = useState<'catalog' | 'new'>('catalog');
+  const [dishQuery, setDishQuery] = useState('');
   const [form, setForm] = useState({
     dish_id: '',
     new_name: '',
@@ -917,27 +959,116 @@ function ItemEditor() {
               ))}
             </div>
             {dishMode === 'catalog' ? (
-              <Field id="item-dish" label="Catalog dish" error={err('dish_id')} hint="Reviews of the same dish are compared across stalls.">
-                <select id="item-dish" className="input" value={form.dish_id} onChange={set('dish_id')} aria-invalid={!!err('dish_id')}>
-                  <option value="">Choose a dish</option>
-                  {CATEGORIES.map((cat) => (
-                    <optgroup key={cat} label={categoryLabel(cat)}>
-                      {(dishes.data?.dishes ?? [])
-                        .filter((d) => d.category === cat)
-                        .map((d) => (
-                          <option key={d.dish_id} value={d.dish_id}>
-                            {d.dish_name}
-                          </option>
-                        ))}
-                    </optgroup>
-                  ))}
-                </select>
-              </Field>
+              <div>
+                <label htmlFor="item-dish-search" className="field-label">
+                  Find the dish you sell
+                </label>
+                <input
+                  id="item-dish-search"
+                  type="search"
+                  className="input"
+                  placeholder="e.g. braised pork, boba, 滷肉飯"
+                  value={dishQuery}
+                  onChange={(e) => setDishQuery(e.target.value)}
+                  aria-describedby="item-dish-hint"
+                />
+                <p id="item-dish-hint" className="mt-1.5 text-sm text-muted">
+                  Choosing the existing dish puts your price next to other stalls on Compare Prices. Your own listing name can still differ.
+                </p>
+                {(() => {
+                  const results = searchDishes(dishes.data?.dishes ?? [], dishQuery);
+                  return (
+                    <>
+                      <div
+                        role="radiogroup"
+                        aria-label="Catalog dishes"
+                        aria-invalid={!!err('dish_id')}
+                        className="mt-3 max-h-72 divide-y divide-line overflow-y-auto rounded-xl border border-line bg-surface"
+                      >
+                        {!dishes.data ? (
+                          <p className="p-3 text-sm text-muted">Loading the catalog…</p>
+                        ) : results.length === 0 ? (
+                          <p className="p-3 text-sm text-muted">No dish in the catalog matches “{dishQuery}”.</p>
+                        ) : (
+                          results.map(({ dish: d, via }) => (
+                            <label
+                              key={d.dish_id}
+                              className={`flex cursor-pointer items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-raised ${
+                                form.dish_id === String(d.dish_id) ? 'bg-raised shadow-[inset_3px_0_0_var(--tnb-accent)]' : ''
+                              }`}
+                            >
+                              <span className="flex items-center gap-3">
+                                <input
+                                  type="radio"
+                                  name="item-dish"
+                                  value={d.dish_id}
+                                  checked={form.dish_id === String(d.dish_id)}
+                                  onChange={() => setForm((f) => ({ ...f, dish_id: String(d.dish_id) }))}
+                                  className="accent-[var(--tnb-accent)]"
+                                />
+                                <span>
+                                  <span className="font-semibold">{d.dish_name}</span>
+                                  <span className="block text-xs text-muted">
+                                    {categoryLabel(d.category)}
+                                    {via ? ` · also called “${via}”` : ''}
+                                  </span>
+                                </span>
+                              </span>
+                              <span className="shrink-0 text-xs text-muted">{plural(d.stall_count ?? 0, 'stall')}</span>
+                            </label>
+                          ))
+                        )}
+                      </div>
+                      {err('dish_id') && <p className="field-error mt-1.5">{err('dish_id')}</p>}
+                      <p className="mt-3 text-sm text-muted">
+                        Not in the list?{' '}
+                        <button
+                          type="button"
+                          className="link"
+                          onClick={() => {
+                            setDishMode('new');
+                            if (dishQuery && !form.new_name) setForm((f) => ({ ...f, new_name: dishQuery }));
+                          }}
+                        >
+                          Add a new dish to the catalog
+                        </button>
+                      </p>
+                    </>
+                  );
+                })()}
+              </div>
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
                 <Field id="item-new-name" label="Dish name" error={err('new_dish.dish_name') ?? err('dish_name')}>
                   <input id="item-new-name" className="input" value={form.new_name} onChange={set('new_name')} />
                 </Field>
+                {(() => {
+                  const similar = similarDishes(dishes.data?.dishes ?? [], form.new_name);
+                  if (!similar.length) return null;
+                  return (
+                    <div className="anim-fade rounded-xl border border-line bg-warning-soft p-4 text-sm md:col-span-2" role="status">
+                      <p className="font-semibold">Already in the catalog? Using the existing dish keeps Compare Prices accurate.</p>
+                      <ul className="mt-2 flex flex-wrap gap-2">
+                        {similar.slice(0, 6).map((d) => (
+                          <li key={d.dish_id}>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => {
+                                setForm((f) => ({ ...f, dish_id: String(d.dish_id) }));
+                                setDishQuery(d.dish_name);
+                                setDishMode('catalog');
+                              }}
+                            >
+                              Use “{d.dish_name}”
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="mt-2 text-muted">If yours is a different food (for example beef noodles rather than pork noodles), keep adding it as new.</p>
+                    </div>
+                  );
+                })()}
                 <Field id="item-new-category" label="Category" error={err('new_dish.category') ?? err('category')}>
                   <select id="item-new-category" className="input" value={form.new_category} onChange={set('new_category')}>
                     {CATEGORIES.map((c) => (
@@ -1392,10 +1523,10 @@ export default function OwnerApp() {
     return (
       <div className="container-page py-20 text-center">
         <h1 className="text-4xl" tabIndex={-1} data-page-heading>
-          For store owners
+          For Stall Owners
         </h1>
         <p className="mx-auto mt-3 max-w-md text-muted">
-          The owner area is for store-owner accounts. To list a stall, create a Store owner account with a different email address.
+          The Stall Owner area is for Stall Owner accounts. To list a stall, create a Stall Owner account with a different email address.
         </p>
         <Link to="/" className="btn btn-secondary mt-6">
           Back to the home page
@@ -1405,8 +1536,8 @@ export default function OwnerApp() {
 
   return (
     <div className="container-page grid gap-8 py-8 lg:grid-cols-[210px_1fr]">
-      <nav aria-label="Owner area" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
-        <p className="mb-2 text-xs font-bold tracking-[0.14em] text-muted uppercase">Owner area</p>
+      <nav aria-label="Stall Owner area" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
+        <p className="mb-2 text-xs font-bold tracking-[0.14em] text-muted uppercase">Stall Owner</p>
         <ul className="flex gap-1 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible">
           {OWNER_NAV.map(([path, label]) => (
             <li key={path}>

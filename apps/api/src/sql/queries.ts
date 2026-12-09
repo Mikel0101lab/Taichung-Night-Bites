@@ -11,12 +11,27 @@
  *    is published. Draft, pending, rejected, suspended, and archived data
  *    never reaches public pages, rankings, or the budget planner.
  */
-import { select } from '../db.js';
+import { select, selectOne } from '../db.js';
 
 export const PEANUT = 'peanut'; // canonical Ingredient.ingredient_name
 
 /** SQL condition for a publicly visible listing (aliases s = Stall, mi = Menu_Item). */
 export const PUBLIC_LISTING = `s.status = 'approved' AND mi.status = 'published'`;
+
+/**
+ * Offers a visitor can compare or plan with right now: public, in stock,
+ * and with a positive price. Used by Compare and the budget planner so both
+ * count exactly the same set.
+ */
+export const ELIGIBLE_OFFER = `${PUBLIC_LISTING} AND mi.is_available = TRUE AND mi.price_ntd > 0`;
+
+/**
+ * Curated reference photo of a canonical dish (migration 003). Shown only
+ * when the listing has no photo of its own; the web app labels it as a
+ * reference photo. Needs the dish aliased as `d`.
+ */
+export const REF_PHOTO_JOIN = `LEFT JOIN Dish_Reference_Photo rp ON rp.dish_id = d.dish_id`;
+export const REF_PHOTO_COLUMNS = `rp.file_base AS ref_photo, rp.alt_text AS ref_alt, rp.credit AS ref_credit`;
 
 /** First photo (the cover) of every menu item. */
 export const COVER_SUBQUERY = `
@@ -153,10 +168,11 @@ export function topRatedBites(marketId: number) {
     SELECT p.dish_id, p.dish_name, p.category, p.illustration_key, p.avg_rating, p.review_count,
            DENSE_RANK() OVER (ORDER BY p.avg_rating DESC) AS rating_rank,
            pr.avg_price, pr.min_price, pr.listing_count,
-           ph.photo_key, ph.photo_stall
+           ph.photo_key, ph.photo_stall, ${REF_PHOTO_COLUMNS}
     FROM pooled p
     JOIN prices pr ON pr.dish_id = p.dish_id
     LEFT JOIN (${dishPhotoSubquery('AND s.market_id = ?')}) ph ON ph.dish_id = p.dish_id
+    LEFT JOIN Dish_Reference_Photo rp ON rp.dish_id = p.dish_id
     ORDER BY p.avg_rating DESC, p.review_count DESC, p.dish_name`,
     [marketId, MIN_REVIEWS_FOR_RANKING, marketId, marketId],
   );
@@ -168,7 +184,7 @@ export function moreToExplore(marketId: number, limit = 6) {
     `
     SELECT d.dish_id, d.dish_name, d.category, d.illustration_key,
            r.avg_rating, COALESCE(r.review_count, 0) AS review_count,
-           p.avg_price, p.min_price, p.listing_count, ph.photo_key, ph.photo_stall
+           p.avg_price, p.min_price, p.listing_count, ph.photo_key, ph.photo_stall, ${REF_PHOTO_COLUMNS}
     FROM Dish d
     JOIN (
       SELECT mi.dish_id, AVG(mi.price_ntd) AS avg_price, MIN(mi.price_ntd) AS min_price, COUNT(*) AS listing_count
@@ -183,6 +199,7 @@ export function moreToExplore(marketId: number, limit = 6) {
       GROUP BY mi.dish_id
     ) r ON r.dish_id = d.dish_id
     LEFT JOIN (${dishPhotoSubquery('AND s.market_id = ?')}) ph ON ph.dish_id = d.dish_id
+    ${REF_PHOTO_JOIN}
     WHERE COALESCE(r.review_count, 0) < ?
     ORDER BY COALESCE(r.review_count, 0) DESC, d.dish_name
     LIMIT ?`,
@@ -354,7 +371,7 @@ export function exploreDishes(f: ExploreFilters) {
            COALESCE(ing.ingredient_count, 0) AS ingredient_count,
            COALESCE(ing.has_peanut, 0) AS has_peanut,
            ${like ? 'sm.matched_stalls' : 'NULL'} AS matched_stalls,
-           ph.photo_key, ph.photo_stall,
+           ph.photo_key, ph.photo_stall, ${REF_PHOTO_COLUMNS},
            COUNT(*) OVER () AS total_count
     FROM Dish d
     JOIN (
@@ -373,6 +390,7 @@ export function exploreDishes(f: ExploreFilters) {
       GROUP BY mi.dish_id
     ) r ON r.dish_id = d.dish_id
     LEFT JOIN (${dishPhotoSubquery(scope)}) ph ON ph.dish_id = d.dish_id
+    ${REF_PHOTO_JOIN}
     LEFT JOIN (
       SELECT di.dish_id, COUNT(*) AS ingredient_count,
              MAX(CASE WHEN i.ingredient_name = '${PEANUT}' THEN 1 ELSE 0 END) AS has_peanut
@@ -391,11 +409,12 @@ export function exploreDishes(f: ExploreFilters) {
 // Offers — individual stall listings (the budget planner works with
 // these: a dish average cannot tell you what one stall charges).
 // ---------------------------------------------------------------------
+// Every sort ends with the menu item id, so pages never overlap or skip rows.
 export const OFFER_SORTS = {
-  price_asc: 'mi.price_ntd ASC, item_name ASC',
-  price_desc: 'mi.price_ntd DESC, item_name ASC',
-  rating: '(r.avg_rating IS NULL) ASC, r.avg_rating DESC, mi.price_ntd ASC',
-  name: 'item_name ASC, mi.price_ntd ASC',
+  price_asc: 'mi.price_ntd ASC, mi.menu_item_id ASC',
+  price_desc: 'mi.price_ntd DESC, mi.menu_item_id ASC',
+  rating: '(r.avg_rating IS NULL) ASC, r.avg_rating DESC, mi.price_ntd ASC, mi.menu_item_id ASC',
+  name: 'item_name ASC, mi.price_ntd ASC, mi.menu_item_id ASC',
 } as const;
 
 export interface OfferFilters {
@@ -414,10 +433,12 @@ export const OFFER_COLUMNS = `
   d.dish_id, d.dish_name, d.category,
   s.stall_id, s.stall_name, m.market_id, m.name AS market_name,
   r.avg_rating, COALESCE(r.review_count, 0) AS review_count,
-  c.storage_key AS cover_key, c.alt_text AS cover_alt`;
+  c.storage_key AS cover_key, c.alt_text AS cover_alt,
+  ${REF_PHOTO_COLUMNS}`;
 
 export function offers(f: OfferFilters) {
-  const where = [PUBLIC_LISTING, 'mi.is_available = TRUE'];
+  // Rating is never a filter here: unrated and low-rated offers are included.
+  const where = [ELIGIBLE_OFFER];
   const params: unknown[] = [];
   if (f.maxPrice !== undefined) {
     where.push('mi.price_ntd <= ?');
@@ -446,6 +467,7 @@ export function offers(f: OfferFilters) {
     JOIN Dish d   ON d.dish_id   = mi.dish_id
     LEFT JOIN (${MENU_ITEM_RATINGS_SUBQUERY}) r ON r.menu_item_id = mi.menu_item_id
     LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
+    ${REF_PHOTO_JOIN}
     WHERE ${where.join(' AND ')}
     ORDER BY ${OFFER_SORTS[f.sort]}
     LIMIT ? OFFSET ?`,
@@ -460,3 +482,64 @@ export const MENU_ITEM_RATINGS_SUBQUERY = `
   SELECT rv.menu_item_id, AVG(rv.rating * 1e0) AS avg_rating, COUNT(*) AS review_count
   FROM Review rv
   GROUP BY rv.menu_item_id`;
+
+// ---------------------------------------------------------------------
+// Compare prices: one scoped, eligible set for options, rows and stats
+// ---------------------------------------------------------------------
+/**
+ * Every dish with at least one eligible offer anywhere, with the number of
+ * DISTINCT stalls selling it in the chosen market (0 when none) and overall.
+ * No review or photo joins, so nothing can multiply the counts.
+ */
+export function compareDishOptions(marketId?: number) {
+  return select<{ dish_id: number; dish_name: string; category: string; stall_count: number; total_stall_count: number }>(
+    `SELECT d.dish_id, d.dish_name, d.category,
+            COUNT(DISTINCT CASE WHEN ${marketId ? 's.market_id = ?' : 'TRUE'} THEN s.stall_id END) AS stall_count,
+            COUNT(DISTINCT s.stall_id) AS total_stall_count
+     FROM Dish d
+     JOIN Menu_Item mi ON mi.dish_id  = d.dish_id
+     JOIN Stall s      ON s.stall_id  = mi.stall_id
+     WHERE ${ELIGIBLE_OFFER}
+     GROUP BY d.dish_id, d.dish_name, d.category
+     ORDER BY d.dish_name`,
+    marketId ? [marketId] : [],
+  );
+}
+
+/** Offers, price summary and per-market stall counts for one dish in one scope. */
+export async function compareDish(dishId: number, marketId?: number) {
+  const scope = marketId ? 'AND s.market_id = ?' : '';
+  const params = marketId ? [dishId, marketId] : [dishId];
+  const rows = await select<Record<string, any>>(
+    `SELECT ${OFFER_COLUMNS}, s.location_note
+     FROM Menu_Item mi
+     JOIN Stall s  ON s.stall_id  = mi.stall_id
+     JOIN Market m ON m.market_id = s.market_id
+     JOIN Dish d   ON d.dish_id   = mi.dish_id
+     LEFT JOIN (${MENU_ITEM_RATINGS_SUBQUERY}) r ON r.menu_item_id = mi.menu_item_id
+     LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
+     ${REF_PHOTO_JOIN}
+     WHERE mi.dish_id = ? AND ${ELIGIBLE_OFFER} ${scope}
+     ORDER BY mi.price_ntd, s.stall_name, mi.menu_item_id`,
+    params,
+  );
+  // Prices come from Menu_Item alone (one row per offer), never from joined reviews or photos.
+  const stats = await selectOne<{ stall_count: number; listing_count: number; min_price: number | null; max_price: number | null; avg_price: number | null }>(
+    `SELECT COUNT(DISTINCT s.stall_id) AS stall_count, COUNT(*) AS listing_count,
+            MIN(mi.price_ntd) AS min_price, MAX(mi.price_ntd) AS max_price, AVG(mi.price_ntd) AS avg_price
+     FROM Menu_Item mi JOIN Stall s ON s.stall_id = mi.stall_id
+     WHERE mi.dish_id = ? AND ${ELIGIBLE_OFFER} ${scope}`,
+    params,
+  );
+  const markets = await select<{ market_id: number; name: string; stall_count: number }>(
+    `SELECT m.market_id, m.name,
+            COUNT(DISTINCT CASE WHEN mi.menu_item_id IS NOT NULL THEN s.stall_id END) AS stall_count
+     FROM Market m
+     LEFT JOIN Stall s      ON s.market_id = m.market_id
+     LEFT JOIN Menu_Item mi ON mi.stall_id = s.stall_id AND mi.dish_id = ? AND ${ELIGIBLE_OFFER}
+     GROUP BY m.market_id, m.name
+     ORDER BY m.market_id`,
+    [dishId],
+  );
+  return { offers: rows, stats: stats!, markets };
+}

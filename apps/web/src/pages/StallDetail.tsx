@@ -86,7 +86,7 @@ export default function StallDetail() {
               <li key={mi.menu_item_id}>
                 <article className="card relative flex h-full gap-4 overflow-hidden p-4 sm:p-5">
                   <div className="h-28 w-28 shrink-0 overflow-hidden rounded-2xl sm:h-32 sm:w-32">
-                    <ListingPhoto coverKey={mi.cover_key} alt={mi.cover_alt || mi.item_name} compact />
+                    <ListingPhoto coverKey={mi.cover_key} refPhoto={mi.ref_photo} refCredit={mi.ref_credit} alt={mi.cover_alt || mi.item_name} compact />
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col">
                     <div className="flex items-start justify-between gap-3">

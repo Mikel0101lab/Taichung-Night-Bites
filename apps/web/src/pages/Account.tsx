@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { Eye, EyeOff, KeyRound, LogOut, ShieldCheck, ShoppingBasket, Store, UserRound } from 'lucide-react';
 import { EmptyState, ErrorState, Field, PageIntro, Skeleton, Stars, StatusMessage, useSubmitGuard } from '../components/ui';
-import { marketPhoto } from '../content/assets';
+import { reviewPanelIllustration } from '../content/assets';
 import { ROLE_LABEL } from '../content/site';
 import type { ApiError } from '../lib/api';
 import { safeReturnPath, useAuth } from '../lib/auth';
@@ -21,7 +21,7 @@ const homeFor = (role: Role) => (role === 'owner' ? '/owner' : role === 'admin' 
 
 const ROLE_CHOICES: { value: Role; label: string; icon: typeof UserRound; signin: string; register: string }[] = [
   { value: 'user', label: 'User', icon: UserRound, signin: 'Plan snacks and write reviews', register: 'Review food and build snack plans.' },
-  { value: 'owner', label: 'Store owner', icon: Store, signin: 'Manage your stalls and menus', register: 'Apply to list your stall. An admin approves each stall before it goes public.' },
+  { value: 'owner', label: 'Stall Owner', icon: Store, signin: 'Manage your stalls and menus', register: 'Apply to list your stall. An admin approves each stall before it goes public.' },
   { value: 'admin', label: 'Admin', icon: ShieldCheck, signin: 'Review applications and content', register: 'Needs an invitation code from an existing administrator.' },
 ];
 
@@ -56,12 +56,21 @@ function RolePicker({ value, onChange, mode }: { value: Role; onChange: (r: Role
 }
 
 function AuthShell({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
-  const photo = marketPhoto(3);
+  const art = reviewPanelIllustration;
   return (
     <div className="container-page grid gap-10 py-10 lg:grid-cols-[1fr_1.05fr] lg:py-16">
       <div className="on-night relative hidden min-h-[560px] overflow-hidden rounded-[20px] bg-night lg:block">
-        {photo && <img src={photo.src} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-        <div className="absolute inset-0 bg-gradient-to-t from-night via-night/40 to-transparent" />
+        <img
+          src={art.src}
+          srcSet={art.srcSet}
+          sizes="(min-width: 1024px) 600px, 0px"
+          loading="lazy" // the panel is display:none below 1024px, so phones never download it
+          width={art.width}
+          height={art.height}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover object-top"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-night via-night/30 via-35% to-transparent" />
         <p className="absolute right-8 bottom-8 left-8 text-3xl font-bold text-on-night">Rate the bites you loved, so the next newcomer knows where to queue.</p>
       </div>
       <div className="mx-auto w-full max-w-md">
@@ -404,7 +413,7 @@ export function Account() {
             </Link>
             {user.role === 'owner' && (
               <Link to="/owner" className="btn btn-secondary">
-                <Store size={16} aria-hidden="true" /> Owner area
+                <Store size={16} aria-hidden="true" /> Stall Owner area
               </Link>
             )}
             {user.role === 'admin' && (

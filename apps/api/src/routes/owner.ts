@@ -5,7 +5,7 @@ import { requireOwner } from '../auth.js';
 import { execute, select, selectOne, withTransaction } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
 import { MAX_IMAGES_PER_ITEM, MAX_UPLOAD_BYTES, processAndStore, removeStored } from '../media.js';
-import { COVER_SUBQUERY, MENU_ITEM_RATINGS_SUBQUERY } from '../sql/queries.js';
+import { COVER_SUBQUERY, MENU_ITEM_RATINGS_SUBQUERY, REF_PHOTO_JOIN } from '../sql/queries.js';
 import {
   approvedStallUpdateBody,
   idParam,
@@ -251,9 +251,21 @@ ownerRouter.delete('/stalls/:id', async (req, res) => {
 });
 
 // ------------------------------------------------------------ dish catalog
+/** The shared catalog, with how many public stalls already sell each dish. */
 ownerRouter.get('/dishes', async (_req, res) => {
-  res.json({ dishes: await select(`SELECT dish_id, dish_name, category, illustration_key FROM Dish ORDER BY dish_name`) });
+  res.json({
+    dishes: await select(
+      `SELECT d.dish_id, d.dish_name, d.category, d.illustration_key, d.aliases,
+              (SELECT COUNT(DISTINCT mi.stall_id)
+                 FROM Menu_Item mi JOIN Stall s ON s.stall_id = mi.stall_id
+                WHERE mi.dish_id = d.dish_id AND s.status = 'approved' AND mi.status = 'published') AS stall_count
+       FROM Dish d ORDER BY d.dish_name`,
+    ),
+  });
 });
+
+/** Lower-case letters and digits only: "Bubble-Milk  Tea" -> "bubblemilktea". */
+export const normalizeDishName = (name: string) => name.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, '');
 
 // ------------------------------------------------------------- menu items
 const OWNER_ITEM_COLUMNS = `
@@ -262,7 +274,7 @@ const OWNER_ITEM_COLUMNS = `
   COALESCE(mi.display_name, d.dish_name) AS item_name,
   d.dish_id, d.dish_name, d.category, d.description AS dish_description, d.illustration_key AS dish_illustration_key,
   r.avg_rating, COALESCE(r.review_count, 0) AS review_count,
-  c.storage_key AS cover_key,
+  c.storage_key AS cover_key, rp.file_base AS ref_photo,
   (SELECT COUNT(*) FROM Menu_Item_Image img WHERE img.menu_item_id = mi.menu_item_id) AS image_count`;
 
 ownerRouter.get('/stalls/:id/menu-items', async (req, res) => {
@@ -274,6 +286,7 @@ ownerRouter.get('/stalls/:id/menu-items', async (req, res) => {
      JOIN Dish d ON d.dish_id = mi.dish_id
      LEFT JOIN (${MENU_ITEM_RATINGS_SUBQUERY}) r ON r.menu_item_id = mi.menu_item_id
      LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
+     ${REF_PHOTO_JOIN}
      WHERE mi.stall_id = ?
      ORDER BY FIELD(mi.status, 'published', 'draft', 'archived'), item_name`,
     [id],
@@ -291,6 +304,7 @@ ownerRouter.get('/menu-items/:id', async (req, res) => {
      JOIN Stall s ON s.stall_id = mi.stall_id
      LEFT JOIN (${MENU_ITEM_RATINGS_SUBQUERY}) r ON r.menu_item_id = mi.menu_item_id
      LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
+     ${REF_PHOTO_JOIN}
      WHERE mi.menu_item_id = ?`,
     [id],
   );
@@ -310,6 +324,15 @@ ownerRouter.post('/stalls/:id/menu-items', async (req, res) => {
     requireApprovedStall(stall.status);
     let dishId = b.dish_id ?? null;
     if (b.new_dish) {
+      // Refuse a near-duplicate of an existing dish ("Gua-Bao" vs "Gua Bao"),
+      // so the same food is never split across two catalog entries.
+      const wanted = normalizeDishName(b.new_dish.dish_name);
+      const all = await select<{ dish_id: number; dish_name: string }>(`SELECT dish_id, dish_name FROM Dish`, [], conn);
+      const twin = all.find((d) => normalizeDishName(d.dish_name) === wanted);
+      if (twin)
+        throw new HttpError(409, `“${twin.dish_name}” is already in the catalog. Pick it from the list instead of adding it again.`, 'duplicate_dish', {
+          dish_id: twin.dish_id,
+        });
       // A new catalog entry. Afterwards only admins can edit shared dish data.
       const r = await execute(
         `INSERT INTO Dish (dish_name, description, category) VALUES (?, ?, ?)`,

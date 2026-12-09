@@ -78,7 +78,7 @@ export function OffersList({ offers, compact = false }: { offers: Offer[]; compa
                 <td className="py-3.5 pr-4">
                   <span className="flex items-center gap-3">
                     <span className="h-12 w-12 shrink-0 overflow-hidden rounded-lg">
-                      <ListingPhoto coverKey={o.cover_key} alt={o.cover_alt || `${o.item_name} at ${o.stall_name}`} compact />
+                      <ListingPhoto coverKey={o.cover_key} refPhoto={o.ref_photo} refCredit={o.ref_credit} alt={o.cover_alt || `${o.item_name} at ${o.stall_name}`} compact />
                     </span>
                     <span>
                       <span className="block text-sm text-muted">{o.market_name}</span>
@@ -131,7 +131,7 @@ export function OffersList({ offers, compact = false }: { offers: Offer[]; compa
             <li key={o.menu_item_id} className="rounded-2xl border border-line bg-surface p-4">
               <div className="flex items-start justify-between gap-3">
                 <span className="h-14 w-14 shrink-0 overflow-hidden rounded-lg">
-                  <ListingPhoto coverKey={o.cover_key} alt={o.cover_alt || `${o.item_name} at ${o.stall_name}`} compact />
+                  <ListingPhoto coverKey={o.cover_key} refPhoto={o.ref_photo} refCredit={o.ref_credit} alt={o.cover_alt || `${o.item_name} at ${o.stall_name}`} compact />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-muted">{o.market_name}</p>
@@ -178,7 +178,7 @@ export default function DishDetail() {
       <div className="grid gap-8 pt-8 lg:grid-cols-[1.1fr_1fr] lg:gap-12">
         <div>
           <div className="relative aspect-[4/3] overflow-hidden rounded-[20px] border border-line">
-            <ListingPhoto coverKey={cover?.cover_key} alt={cover?.cover_alt || `${dish.dish_name} at ${cover?.stall_name ?? ''}`} size="full" priority />
+            <ListingPhoto coverKey={cover?.cover_key} refPhoto={cover ? cover.ref_photo : offers[0]?.ref_photo} refCredit={cover ? cover.ref_credit : offers[0]?.ref_credit} alt={cover?.cover_alt || `${dish.dish_name} at ${cover?.stall_name ?? ''}`} size="full" priority />
           </div>
           {cover && <p className="mt-2 text-xs text-muted">Photo from {cover.stall_name}.</p>}
         </div>

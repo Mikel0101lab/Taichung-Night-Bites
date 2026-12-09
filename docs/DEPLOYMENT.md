@@ -29,7 +29,7 @@ Do **not** set `DEMO_PASSWORD`, `DEMO_USER_PASSWORD`, `DEMO_OWNER_PASSWORD` or `
 - Existing database with real accounts and reviews: back it up, then run `npm run db:migrate` only. Migrations are additive and keep every row; existing stalls and listings stay public.
 - **Do not run `npm run db:reset` in production.** The script refuses to run when `NODE_ENV=production`, or when the database name does not end in `_dev` or `_test`.
 - **Do not load the seed or create demo accounts in production.** Create the first admin by registering normally, then promote that account with a single SQL statement: `UPDATE Users SET role='admin' WHERE email=...`. Further admins sign up with a single-use invite code created under **Admin → Admin invites**.
-- Store owners register with the "Store owner" account type. Their stalls stay hidden until an admin approves them.
+- Stall Owners register with the "Stall Owner" account type. Their stalls stay hidden until an admin approves them.
 
 ## HTTPS
 

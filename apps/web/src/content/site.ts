@@ -35,4 +35,4 @@ export function directionsUrl(address: string) {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;
 }
 
-export const ROLE_LABEL = { guest: 'Guest', user: 'User', owner: 'Store owner', admin: 'Admin' } as const;
+export const ROLE_LABEL = { guest: 'Guest', user: 'User', owner: 'Stall Owner', admin: 'Admin' } as const;

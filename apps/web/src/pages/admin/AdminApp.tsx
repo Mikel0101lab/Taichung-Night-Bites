@@ -154,7 +154,7 @@ function Dashboard() {
     ['Reviews', c.reviews, '/admin/reviews'],
     ['Users', c.users, '/admin/users'],
     ['Active admins', c.active_admins, '/admin/users'],
-    ['Active store owners', c.active_owners, '/admin/users'],
+    ['Active Stall Owners', c.active_owners, '/admin/users'],
     ['Applications to review', c.pending_applications, '/admin/applications'],
   ] as const;
   return (
@@ -366,7 +366,7 @@ function StallsAdmin() {
                 <textarea id="s-desc" className="input min-h-20" maxLength={500} value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
               </Field>
             </div>
-            <Field id="s-owner" label="Store owner" error={err(a.fieldErrors, 'owner_user_id')} hint="Only active store-owner accounts can be assigned.">
+            <Field id="s-owner" label="Stall Owner" error={err(a.fieldErrors, 'owner_user_id')} hint="Only active Stall Owner accounts can be assigned.">
               <select id="s-owner" className="input" value={editing.owner_user_id} onChange={(e) => setEditing({ ...editing, owner_user_id: e.target.value })}>
                 <option value="">No owner (managed by admins)</option>
                 {ownerAccounts.map((u) => (
@@ -938,7 +938,7 @@ function UsersAdmin() {
                 </label>
                 <select id={`role-${u.user_id}`} className="input min-h-9 py-1" value={u.role} disabled={a.busy} onChange={(e) => update(u.user_id, { role: e.target.value }, `Role updated for ${u.nickname}.`)}>
                   <option value="user">User</option>
-                  <option value="owner">Store owner</option>
+                  <option value="owner">Stall Owner</option>
                   <option value="admin">Admin</option>
                 </select>
               </td>
@@ -1115,7 +1115,7 @@ function ApplicationsAdmin() {
   const list = useApi<{ applications: any[] }>(`/admin/applications${qs({ status })}`);
   const [open, setOpen] = useState<number | null>(null);
   return (
-    <Section title="Stall applications" description="Store owners apply to list a stall. Approve to publish it, or reject with a note they can act on. You cannot review a stall you own.">
+    <Section title="Stall applications" description="Stall Owners apply to list a stall. Approve to publish it, or reject with a note they can act on. You cannot review a stall you own.">
       <div className="mb-4 flex flex-wrap gap-2" role="radiogroup" aria-label="Show applications by status">
         {(['pending', 'approved', 'rejected', 'suspended', 'draft', 'all'] as const).map((s) => (
           <label key={s} className={`chip min-h-10 cursor-pointer border px-4 capitalize ${status === s ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface'}`}>

@@ -105,7 +105,7 @@ export const requireAdmin: RequestHandler = (req, _res, next) => {
 /** Store-owner area. The role comes from the database row, never the request. */
 export const requireOwner: RequestHandler = (req, _res, next) => {
   if (!req.user) return next(new HttpError(401, 'Please sign in to continue.', 'unauthenticated'));
-  if (req.user.role !== 'owner') return next(new HttpError(403, 'A store-owner account is required.', 'forbidden'));
+  if (req.user.role !== 'owner') return next(new HttpError(403, 'A Stall Owner account is required.', 'forbidden'));
   next();
 };
 

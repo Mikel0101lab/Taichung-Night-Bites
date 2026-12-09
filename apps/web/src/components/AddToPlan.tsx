@@ -6,6 +6,7 @@ import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { takePendingAction, useCart } from '../lib/cart';
 import { formatNT } from '../lib/format';
+import { flyToCart } from '../lib/motion';
 import { useRequireAuth } from './AuthPrompt';
 import { useToast } from './Toast';
 
@@ -143,12 +144,14 @@ export function AddToPlanButton({
   const [askBudget, setAskBudget] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
   const resumed = useRef(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const line = cart.state?.lines.find((l) => l.menu_item_id === menuItemId);
 
   const add = async () => {
     setBusy(true);
     try {
       const next = await cart.add(menuItemId);
+      flyToCart(buttonRef.current); // only after the server accepted it
       setJustAdded(true);
       window.setTimeout(() => setJustAdded(false), 1600);
       toast(`Added ${itemName}. ${formatNT(next.remaining)} left of your ${formatNT(next.cart?.budget_ntd)} budget.`);
@@ -186,6 +189,7 @@ export function AddToPlanButton({
     <span className={`inline-flex flex-wrap items-center gap-2 ${className}`}>
       <button
         type="button"
+        ref={buttonRef}
         className={`btn ${small ? 'btn-sm' : ''} ${justAdded ? 'btn-secondary' : 'btn-primary'}`}
         onClick={start}
         disabled={busy}

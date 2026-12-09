@@ -133,8 +133,8 @@ async function checkOwnerAccount(ownerId: number | null) {
   if (ownerId === null) return;
   const u = await selectOne<{ role: string; is_active: number }>(`SELECT role, is_active FROM Users WHERE user_id = ?`, [ownerId]);
   if (!u || u.role !== 'owner' || !u.is_active) {
-    throw new HttpError(400, 'The assigned owner must be an active store-owner account.', 'bad_owner', {
-      fields: { owner_user_id: ['Choose an active store-owner account.'] },
+    throw new HttpError(400, 'The assigned owner must be an active Stall Owner account.', 'bad_owner', {
+      fields: { owner_user_id: ['Choose an active Stall Owner account.'] },
     });
   }
 }

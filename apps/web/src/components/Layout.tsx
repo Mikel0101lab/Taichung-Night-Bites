@@ -9,7 +9,8 @@ import { ThemeToggle } from '../lib/theme';
 import { useApi } from '../lib/useApi';
 import type { Market } from '../lib/types';
 import { BRAND_LINE, MARKET_ADDRESSES, ROLE_LABEL, contact, directionsUrl } from '../content/site';
-import { EASE, Wordmark } from './ui';
+import { Wordmark } from './ui';
+import { MOTION } from '../lib/motion';
 
 const NAV = [
   { to: '/explore', label: 'Explore Food' },
@@ -36,7 +37,7 @@ function DesktopNav() {
                 <motion.span
                   layoutId="nav-underline"
                   className="absolute right-3 -bottom-0.5 left-3 h-[3px] rounded-full bg-accent"
-                  transition={{ duration: 0.22, ease: EASE }}
+                  transition={MOTION.control}
                 />
               )}
             </NavLink>
@@ -47,7 +48,7 @@ function DesktopNav() {
   );
 }
 
-/** Who the visitor is right now: Guest, User, Store owner, or Admin. */
+/** Who the visitor is right now: Guest, User, Stall Owner, or Admin. */
 export function RoleBadge({ className = '' }: { className?: string }) {
   const { user, ready } = useAuth();
   if (!ready) return <span className={`inline-block h-6 w-14 ${className}`} aria-hidden="true" />;
@@ -72,6 +73,7 @@ function PlanLink() {
     <NavLink
       to="/plan"
       className={({ isActive }) => `icon-btn relative ${isActive ? 'bg-raised' : ''}`}
+      data-cart-target
       aria-label={count ? `Snack plan, ${count} ${count === 1 ? 'item' : 'items'}` : 'Snack plan'}
       title="Snack plan"
     >
@@ -95,8 +97,8 @@ function AccountLink() {
   return user ? (
     <div className="hidden items-center gap-2 md:flex">
       {user.role === 'owner' && (
-        <Link to="/owner" className="btn btn-sm btn-secondary">
-          Owner area
+        <Link to="/owner" className="btn btn-sm btn-secondary" aria-label="Stall Owner area">
+          Stall Owner
         </Link>
       )}
       {user.role === 'admin' && (
@@ -124,7 +126,7 @@ function MobileMenu() {
     { to: '/', label: 'Home' },
     ...NAV,
     { to: '/plan', label: 'Snack plan' },
-    ...(user?.role === 'owner' ? [{ to: '/owner', label: 'Owner area' }] : []),
+    ...(user?.role === 'owner' ? [{ to: '/owner', label: 'Stall Owner' }] : []),
     ...(user?.role === 'admin' ? [{ to: '/admin', label: 'Admin' }] : []),
     ...(user ? [{ to: '/account', label: `Account (${user.nickname})` }] : [{ to: '/signin', label: 'Sign in' }, { to: '/register', label: 'Create account' }]),
   ];
@@ -239,7 +241,7 @@ function Footer() {
         <div>
           <h2 className="text-sm font-bold tracking-[0.12em] uppercase">Explore</h2>
           <ul className="mt-3 space-y-2 text-[0.95rem]">
-            {[...NAV, { to: '/plan', label: 'Snack plan' }, { to: '/credits', label: 'Credits' }].map((n) => (
+            {[...NAV, { to: '/plan', label: 'Snack plan' }].map((n) => (
               <li key={n.to}>
                 <Link className="text-muted hover:text-fg hover:underline" to={n.to}>
                   {n.label}
@@ -282,12 +284,7 @@ function Footer() {
       <div className="border-t border-line">
         <div className="container-page flex flex-col gap-2 py-5 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Taichung Night Bites</p>
-          <p>
-            Stall listings, prices, and reviews in this preview are sample data.{' '}
-            <Link to="/credits" className="font-semibold text-fg hover:underline">
-              Photo &amp; source credits
-            </Link>
-          </p>
+          <p>Stall listings, prices, and reviews in this preview are sample data.</p>
         </div>
       </div>
     </footer>

@@ -7,9 +7,11 @@ import { noteFor } from '../content/marketNotes';
 import { describeDays, hoursState } from '../lib/hours';
 import { formatRating, formatTime, plural } from '../lib/format';
 import type { ApiError } from '../lib/api';
+import { MOTION } from '../lib/motion';
 
 /* ------------------------------------------------------------------ motion */
-export const EASE = [0.22, 1, 0.36, 1] as const;
+// Timing lives in lib/motion.ts; EASE is re-exported for existing imports.
+export { EASE } from '../lib/motion';
 
 /**
  * Reveal once per page visit: short fade + 16px rise when the block
@@ -54,11 +56,11 @@ export function Reveal({ children, delay = 0, className = '' }: { children: Reac
 export function LogoMark({ className = 'h-8 w-8' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="#356448" />
+      <rect width="64" height="64" rx="14" fill="#74513A" />
       <path d="M32 9v6" stroke="#FAFAF7" strokeWidth="3" strokeLinecap="round" />
-      <path d="M20 22h24a4 4 0 0 1 0 8H20a4 4 0 0 1 0-8z" fill="#A6CFA6" />
+      <path d="M20 22h24a4 4 0 0 1 0 8H20a4 4 0 0 1 0-8z" fill="#E7D5BC" />
       <path d="M12 34h40c0 11-9 19-20 19S12 45 12 34z" fill="#FAFAF7" />
-      <path d="M24 40h16" stroke="#356448" strokeWidth="3" strokeLinecap="round" />
+      <path d="M24 40h16" stroke="#74513A" strokeWidth="3" strokeLinecap="round" />
     </svg>
   );
 }
@@ -158,7 +160,7 @@ export function StarInput({
             <motion.span
               className="flex h-11 w-11 items-center justify-center rounded-lg peer-focus-visible:outline-3 peer-focus-visible:outline-accent"
               animate={{ scale: value === n ? [1, 1.22, 1] : 1 }}
-              transition={{ duration: 0.16, ease: EASE }}
+              transition={MOTION.control}
               whileTap={{ scale: 0.88 }}
             >
               <Star
@@ -305,7 +307,7 @@ export function StatusMessage({ kind, children }: { kind: 'success' | 'error' | 
           key={String(children)}
           role={kind === 'error' ? 'alert' : 'status'}
           className={`anim-fade-up mt-3 flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm font-medium ${
-            kind === 'success' ? 'bg-accent-soft text-accent' : 'bg-danger-soft text-danger'
+            kind === 'success' ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'
           }`}
         >
           {kind === 'success' ? <CheckCircle2 size={18} aria-hidden="true" /> : <AlertTriangle size={18} aria-hidden="true" />}

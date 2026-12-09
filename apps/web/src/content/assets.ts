@@ -1,18 +1,19 @@
 /**
- * Asset manifest for fixed site images (docs/DESIGN.md and docs/SOURCES.md
- * carry the same table).
+ * Asset manifest for fixed site images (docs/DESIGN.md, docs/SOURCES.md and
+ * docs/MEDIA_SOURCES.csv carry the provenance).
  *
  * Market photos: supplied by the project owner in the upgrade brief
  * (Taichung_Night_Bites_Upgrade_Prompt, images 3–5). No licence is asserted
  * here; the owner is responsible for the right to publish them. Files are
  * re-encoded to WebP at their original size (never upscaled).
  *
- * Dish imagery has two separate sources and they are never mixed:
- *  - Home page only: original cartoon illustrations (components/DishArt.tsx),
- *    clearly decorative.
- *  - Everywhere else: real photos uploaded by stall owners (served by
- *    /api/media/...) or a "Photo coming soon" placeholder. No stock or
- *    generated image ever stands in for a real listing.
+ * Illustrations (Update 2): two original flat cartoons drawn as SVG in
+ * tools/illustrations/draw.py and rendered to WebP. Decorative only (empty
+ * alt): the home hero and the sign-in / sign-up panel.
+ *
+ * Dish imagery resolves per listing (components/Photo.tsx): the stall
+ * owner's own photo, else a curated reference photo of the same dish that is
+ * labelled "Reference photo" with its credit, else "Photo coming soon".
  */
 export interface PhotoAsset {
   src: string;
@@ -48,8 +49,36 @@ export const marketPhotos: Record<number, PhotoAsset> = {
   },
 };
 
-/** The home hero uses the Fengjia photo (the widest street scene). */
-export const heroPhoto: PhotoAsset = marketPhotos[2];
+export interface Illustration {
+  src: string;
+  srcSet: string;
+  width: number;
+  height: number;
+}
+
+const ILL = '/images/illustrations';
+
+/** Home hero: a 2.2:1 street scene with a calm left side for the heading. */
+export const heroIllustration = {
+  wide: {
+    src: `${ILL}/night-market-hero-1600.webp`,
+    srcSet: `${ILL}/night-market-hero-1200.webp 1200w, ${ILL}/night-market-hero-1600.webp 1600w, ${ILL}/night-market-hero-2400.webp 2400w`,
+    width: 1600,
+    height: 727,
+  },
+  /** Portrait crop of the same drawing for narrow screens. */
+  narrow: {
+    srcSet: `${ILL}/night-market-hero-mobile-600.webp 600w, ${ILL}/night-market-hero-mobile-900.webp 900w`,
+  },
+};
+
+/** Sign-in / sign-up panel: a stall vendor handing over a bubble tea. */
+export const reviewPanelIllustration: Illustration = {
+  src: `${ILL}/night-market-review-panel-1000.webp`,
+  srcSet: `${ILL}/night-market-review-panel-700.webp 700w, ${ILL}/night-market-review-panel-1000.webp 1000w`,
+  width: 1000,
+  height: 1150,
+};
 
 export function marketPhoto(marketId: number): PhotoAsset | null {
   return marketPhotos[marketId] ?? null;

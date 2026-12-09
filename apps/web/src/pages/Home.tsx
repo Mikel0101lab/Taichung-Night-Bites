@@ -3,8 +3,10 @@ import { Link, useNavigate } from 'react-router';
 import { motion } from 'motion/react';
 import { ArrowRight, Bus, CreditCard, MapPin, Navigation, Search, ShoppingBasket, Sparkles, Trophy, Wallet } from 'lucide-react';
 import { DishArt } from '../components/DishArt';
-import { EASE, ErrorState, MarketHours, Reveal, Skeleton } from '../components/ui';
-import { heroPhoto, marketPhoto } from '../content/assets';
+import { ListingPhoto } from '../components/Photo';
+import { ErrorState, MarketHours, Reveal, Skeleton } from '../components/ui';
+import { MOTION } from '../lib/motion';
+import { heroIllustration, marketPhoto } from '../content/assets';
 import { noteFor } from '../content/marketNotes';
 import { BRAND_LINE, directionsUrl } from '../content/site';
 import { useApi } from '../lib/useApi';
@@ -28,15 +30,20 @@ function Hero({ markets }: { markets: Market[] }) {
 
   return (
     <section className="on-night relative overflow-hidden bg-night text-on-night" aria-labelledby="hero-title">
-      <img
-        src={heroPhoto.src}
-        width={heroPhoto.width}
-        height={heroPhoto.height}
-        alt=""
-        className="absolute inset-0 h-full w-full object-cover opacity-80"
-        fetchPriority="high"
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-night via-night/70 to-night/30 md:bg-gradient-to-r md:from-night md:via-night/75 md:to-night/20" />
+      <picture>
+        <source media="(max-width: 767px)" srcSet={heroIllustration.narrow.srcSet} sizes="100vw" />
+        <img
+          src={heroIllustration.wide.src}
+          srcSet={heroIllustration.wide.srcSet}
+          sizes="100vw"
+          width={heroIllustration.wide.width}
+          height={heroIllustration.wide.height}
+          alt=""
+          className="anim-hero-art absolute inset-0 h-full w-full object-cover object-[70%_center] md:object-right"
+          fetchPriority="high"
+        />
+      </picture>
+      <div className="absolute inset-0 bg-gradient-to-t from-night via-night/60 to-transparent md:bg-gradient-to-r md:from-night/85 md:via-night/40 md:to-transparent" />
       <div className="container-page relative grid min-h-[560px] items-end pt-20 pb-12 md:min-h-[620px] md:items-center md:pb-16">
         <div className="max-w-[660px]">
           <p className="anim-fade-up mb-4 text-sm font-semibold tracking-[0.16em] text-night-accent uppercase">Tunghai · Fengjia · Yizhong</p>
@@ -44,20 +51,18 @@ function Hero({ markets }: { markets: Market[] }) {
             id="hero-title"
             data-page-heading
             tabIndex={-1}
-            className="anim-rise text-[2.6rem] leading-[1.04] sm:text-6xl lg:text-[4.2rem]"
-            style={{ animationDelay: '40ms' }}
+            className="anim-rise hero-step-1 text-[2.6rem] leading-[1.04] sm:text-6xl lg:text-[4.2rem]"
           >
             Find your next favorite bite in <span className="text-night-accent">Taichung.</span>
           </h1>
-          <p className="anim-rise mt-5 max-w-xl text-lg text-on-night/85 md:text-xl" style={{ animationDelay: '100ms', animationDuration: '450ms' }}>
+          <p className="anim-rise hero-step-2 mt-5 max-w-xl text-lg text-on-night/85 md:text-xl">
             Explore the markets, compare menus, and build a snack plan that fits your budget.
           </p>
           <form
             onSubmit={submit}
             role="search"
             aria-label="Search dishes"
-            className="anim-rise mt-8 rounded-[16px] border border-line bg-surface p-2 text-fg shadow-2xl"
-            style={{ animationDelay: '150ms', animationDuration: '400ms' }}
+            className="anim-rise hero-step-3 mt-8 rounded-[16px] border border-line bg-surface p-2 text-fg shadow-2xl"
           >
             <div className="flex flex-col gap-2 sm:flex-row">
               <label className="relative flex-1">
@@ -110,7 +115,18 @@ function BiteCard({ bite, marketId, isTop }: { bite: RatedBite; marketId: number
         className="card card-interactive group flex h-full items-center gap-4 p-3 sm:flex-col sm:items-stretch sm:p-0"
       >
         <span className="card-media relative block h-20 w-24 shrink-0 overflow-hidden rounded-xl bg-raised sm:aspect-[4/3] sm:h-auto sm:w-full sm:rounded-t-[15px] sm:rounded-b-none">
-          <DishArt illustrationKey={bite.illustration_key} category={bite.category} className="h-full w-full" />
+          {bite.photo_key || bite.ref_photo ? (
+            <ListingPhoto
+              coverKey={bite.photo_key}
+              refPhoto={bite.ref_photo}
+              refCredit={bite.ref_credit}
+              alt=""
+              compact
+              className="card-media-img"
+            />
+          ) : (
+            <DishArt illustrationKey={bite.illustration_key} category={bite.category} className="h-full w-full" />
+          )}
           {isTop && (
             <span className="chip chip-accent absolute top-2 left-2 hidden shadow-sm sm:inline-flex">
               <Trophy size={13} aria-hidden="true" /> Top dish
@@ -214,7 +230,11 @@ function TopRatedBites({ market, firstPlace }: { market: Market; firstPlace: Top
                   className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3.5 pl-1 text-sm font-semibold transition-colors hover:border-accent"
                 >
                   <span className="h-8 w-8 overflow-hidden rounded-full bg-raised">
-                    <DishArt illustrationKey={m.illustration_key} category={m.category} className="h-full w-full" />
+                    {m.photo_key || m.ref_photo ? (
+                      <ListingPhoto coverKey={m.photo_key} refPhoto={m.ref_photo} refCredit={m.ref_credit} alt="" compact />
+                    ) : (
+                      <DishArt illustrationKey={m.illustration_key} category={m.category} className="h-full w-full" />
+                    )}
                   </span>
                   {m.dish_name}
                   <span className="font-normal text-muted">{m.review_count ? `· ${plural(m.review_count, 'review')}` : '· new'}</span>
@@ -298,7 +318,7 @@ function MarketSelector({ markets, topDishes }: { markets: Market[]; topDishes: 
                 <motion.span
                   layoutId="market-active"
                   className="absolute inset-0 rounded-[18px] ring-4 ring-night-accent ring-inset"
-                  transition={{ duration: 0.22, ease: EASE }}
+                  transition={MOTION.control}
                 />
               )}
             </button>

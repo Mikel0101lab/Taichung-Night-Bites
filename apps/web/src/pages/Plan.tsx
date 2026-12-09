@@ -1,17 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import * as Dialog from '@radix-ui/react-dialog';
-import { AlertTriangle, ChevronUp, Minus, PencilLine, Plus, ShoppingBasket, Sparkles, Trash2, Wallet, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AlertTriangle, ChevronUp, Minus, PencilLine, Plus, Search, ShoppingBasket, Sparkles, Trash2, Wallet, X } from 'lucide-react';
 import { AddToPlanButton, BudgetDialog, MAX_BUDGET } from '../components/AddToPlan';
 import { ListingPhoto } from '../components/Photo';
 import { useToast } from '../components/Toast';
-import { ConfirmDialog, ErrorState, PageIntro, RatingSummary, Skeleton } from '../components/ui';
-import type { ApiError } from '../lib/api';
+import { ConfirmDialog, ErrorState, PageIntro, Pagination, RatingSummary, Skeleton } from '../components/ui';
+import { qs, type ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
-import { useApi } from '../lib/useApi';
+import { LIVE_REFRESH_MS, useApi } from '../lib/useApi';
+import { MOTION } from '../lib/motion';
 import { categoryLabel, formatNT, plural } from '../lib/format';
-import type { CartLine, CartState, Offer } from '../lib/types';
+import { CATEGORIES, type CartLine, type CartState, type Market, type Offer } from '../lib/types';
 
 const MAX_QTY = 20;
 const PRESETS = [100, 200, 300, 500];
@@ -134,7 +136,10 @@ function Summary({ state, onEditBudget, onClear }: { state: CartState; onEditBud
         <div className="flex items-baseline justify-between border-t border-line pt-2">
           <dt className="font-semibold">{state.over_budget ? 'Over budget by' : 'Left to spend'}</dt>
           <dd className={`tabular text-2xl font-bold ${state.over_budget ? 'text-danger' : 'text-accent'}`} aria-live="polite">
-            {formatNT(Math.abs(state.remaining))}
+            {/* The number is always the server's figure; only a short tint marks the change. */}
+            <span key={state.remaining} className="anim-value inline-block">
+              {formatNT(Math.abs(state.remaining))}
+            </span>
           </dd>
         </div>
       </dl>
@@ -148,7 +153,7 @@ function Summary({ state, onEditBudget, onClear }: { state: CartState; onEditBud
         aria-valuetext={`${formatNT(state.subtotal)} of ${formatNT(budget)}`}
       >
         <div
-          className={`h-full rounded-full transition-[width] duration-200 ${state.over_budget ? 'bg-danger' : 'bg-accent'}`}
+          className={`h-full rounded-full transition-[width] duration-(--dur-feedback) ${state.over_budget ? 'bg-danger' : 'bg-accent'}`}
           style={{ width: `${state.over_budget ? 100 : used}%` }}
         />
       </div>
@@ -166,6 +171,7 @@ function Summary({ state, onEditBudget, onClear }: { state: CartState; onEditBud
 
 function LineRow({ line, remaining, onError }: { line: CartLine; remaining: number; onError: (m: string) => void }) {
   const cart = useCart();
+  const reduce = useReducedMotion();
   const [busy, setBusy] = useState(false);
   const run = async (p: () => Promise<unknown>) => {
     setBusy(true);
@@ -183,9 +189,14 @@ function LineRow({ line, remaining, onError }: { line: CartLine; remaining: numb
     line.quantity >= MAX_QTY ? `Up to ${MAX_QTY} of one item` : price !== null && price > remaining ? `Another one costs ${formatNT(price)}; ${formatNT(remaining)} left` : undefined;
 
   return (
-    <li className={`card flex gap-4 p-4 ${line.available ? '' : 'opacity-80'}`}>
+    <motion.li
+      layout={reduce ? false : 'position'}
+      exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0, marginTop: 0 }}
+      transition={MOTION.rowExit}
+      className={`card flex gap-4 overflow-hidden p-4 ${line.available ? '' : 'opacity-80'}`}
+    >
       <div className={`h-20 w-20 shrink-0 overflow-hidden rounded-xl ${line.available ? '' : 'grayscale'}`}>
-        <ListingPhoto coverKey={line.cover_key} alt={line.item_name} compact />
+        <ListingPhoto coverKey={line.cover_key} refPhoto={line.ref_photo} refCredit={line.ref_credit} alt={line.item_name} compact />
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
@@ -233,7 +244,9 @@ function LineRow({ line, remaining, onError }: { line: CartLine; remaining: numb
                 <Minus size={16} />
               </button>
               <span className="tabular w-8 text-center font-semibold" aria-live="polite">
-                {line.quantity}
+                <span key={line.quantity} className="anim-value inline-block">
+                  {line.quantity}
+                </span>
               </span>
               <button
                 type="button"
@@ -258,37 +271,164 @@ function LineRow({ line, remaining, onError }: { line: CartLine; remaining: numb
           </button>
         </div>
       </div>
-    </li>
+    </motion.li>
   );
 }
 
-function Suggestions({ remaining, exclude }: { remaining: number; exclude: Set<number> }) {
-  const { data, error, reload } = useApi<{ offers: Offer[] }>(remaining > 0 ? `/offers?max_price=${remaining}&sort=rating&pageSize=12` : null);
-  if (remaining <= 0) return null;
-  const list = (data?.offers ?? []).filter((o) => !exclude.has(o.menu_item_id)).slice(0, 6);
+const OFFER_PAGE_SIZE = 12;
+const OFFER_SORT_LABELS = {
+  price_asc: 'Price: low to high',
+  price_desc: 'Price: high to low',
+  rating: 'Rating (unrated last)',
+  name: 'Name',
+} as const;
+type OfferSort = keyof typeof OFFER_SORT_LABELS;
+
+/**
+ * Every eligible offer priced at or below what is left, with search and
+ * filters applied on the server. Rating never decides who is listed:
+ * unrated and low-rated items appear too.
+ */
+function AffordableOffers({ remaining }: { remaining: number }) {
+  const markets = useApi<{ markets: Market[] }>('/markets');
+  const [q, setQ] = useState('');
+  const [query, setQuery] = useState('');
+  const [market, setMarket] = useState('');
+  const [category, setCategory] = useState('');
+  const [sort, setSort] = useState<OfferSort>('price_asc');
+  const [page, setPage] = useState(1);
+  const listTop = useRef<HTMLHeadingElement>(null);
+
+  // Search waits for a short pause in typing.
+  useEffect(() => {
+    const t = window.setTimeout(() => setQuery(q.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [q]);
+  // Any change of scope starts again at page 1.
+  useEffect(() => setPage(1), [query, market, category, sort, remaining]);
+
+  const path =
+    remaining > 0
+      ? `/offers${qs({ max_price: remaining, market, category, q: query, sort, page, pageSize: OFFER_PAGE_SIZE })}`
+      : null;
+  const { data, error, loading, reload } = useApi<{ offers: Offer[]; total: number; page: number }>(path, { refreshMs: LIVE_REFRESH_MS });
+  const total = data?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / OFFER_PAGE_SIZE));
+  // If listings disappear while you browse, stay on a page that exists.
+  useEffect(() => {
+    if (data && page > pages) setPage(pages);
+  }, [data, page, pages]);
+
+  if (remaining <= 0)
+    return (
+      <section aria-labelledby="fits-title" className="mt-10">
+        <h2 id="fits-title" className="text-2xl">
+          All bites within your budget
+        </h2>
+        <p className="mt-4 rounded-xl bg-raised p-4 text-muted">
+          Your budget is fully planned. Remove something or raise your budget to see more bites.
+        </p>
+      </section>
+    );
+
+  const filtered = !!(query || market || category);
+  const first = (page - 1) * OFFER_PAGE_SIZE + 1;
+  const last = Math.min(total, page * OFFER_PAGE_SIZE);
+
   return (
     <section aria-labelledby="fits-title" className="mt-10">
-      <h2 id="fits-title" className="flex items-center gap-2 text-2xl">
-        <Sparkles size={20} className="text-accent" aria-hidden="true" /> Still fits your budget
+      <h2 id="fits-title" ref={listTop} tabIndex={-1} className="flex items-center gap-2 text-2xl">
+        <Sparkles size={20} className="text-accent" aria-hidden="true" /> All bites within your budget
       </h2>
-      <p className="mt-1 text-sm text-muted">Top-rated bites at {formatNT(remaining)} or less.</p>
-      {error ? (
+      <p className="mt-1 text-sm text-muted">
+        Every available menu item at <strong className="tabular text-fg">{formatNT(remaining)}</strong> or less, from every stall. Ratings are shown
+        but never decide what is listed.
+      </p>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          Search
+          <span className="relative">
+            <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden="true" />
+            <input className="input pl-9" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Dish or stall" />
+          </span>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          Market
+          <select className="input" value={market} onChange={(e) => setMarket(e.target.value)}>
+            <option value="">All markets</option>
+            {(markets.data?.markets ?? []).map((m) => (
+              <option key={m.market_id} value={m.market_id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          Category
+          <select className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">All categories</option>
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {categoryLabel(c)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          Sort
+          <select className="input" value={sort} onChange={(e) => setSort(e.target.value as OfferSort)}>
+            {Object.entries(OFFER_SORT_LABELS).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <p className="tabular mt-4 text-sm text-muted" role="status" aria-live="polite">
+        {!data ? 'Loading bites…' : total === 0 ? 'No matching bites.' : `${plural(total, 'bite')} fit · showing ${first}–${last}`}
+      </p>
+
+      {error && !data ? (
         <div className="mt-4">
-          <ErrorState error={error} onRetry={reload} title="Suggestions could not load" />
+          <ErrorState error={error} onRetry={reload} title="Bites could not load" />
         </div>
       ) : !data ? (
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <Skeleton className="h-28" />
           <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
         </div>
-      ) : list.length === 0 ? (
-        <p className="mt-4 rounded-xl bg-raised p-4 text-muted">Nothing else is priced at {formatNT(remaining)} or less right now.</p>
+      ) : data.offers.length === 0 ? (
+        <div className="mt-4 rounded-xl bg-raised p-4 text-muted">
+          <p>
+            {filtered ? `No bites match these filters at ${formatNT(remaining)} or less.` : `Nothing else is priced at ${formatNT(remaining)} or less right now.`}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {filtered && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setQ('');
+                  setMarket('');
+                  setCategory('');
+                }}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        </div>
       ) : (
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-          {list.map((o) => (
-            <li key={o.menu_item_id} className="card flex gap-3 p-3">
-              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl">
-                <ListingPhoto coverKey={o.cover_key} alt={o.cover_alt || o.item_name} compact />
+        <ul key={`${query}|${market}|${category}|${sort}|${page}`} className={`anim-results mt-3 grid gap-3 sm:grid-cols-2 ${loading ? 'opacity-70' : ''}`}>
+          {data.offers.map((o) => (
+            <li key={o.menu_item_id} className="card card-interactive flex gap-3 p-3">
+              <div className="card-media h-20 w-20 shrink-0 overflow-hidden rounded-xl">
+                <ListingPhoto coverKey={o.cover_key} alt={o.cover_alt || o.item_name} refPhoto={o.ref_photo} refCredit={o.ref_credit} compact />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
@@ -309,6 +449,16 @@ function Suggestions({ remaining, exclude }: { remaining: number; exclude: Set<n
           ))}
         </ul>
       )}
+      <Pagination
+        page={page}
+        total={total}
+        pageSize={OFFER_PAGE_SIZE}
+        onPage={(p) => {
+          setPage(p);
+          listTop.current?.focus({ preventScroll: true });
+          listTop.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        }}
+      />
     </section>
   );
 }
@@ -323,7 +473,6 @@ function ActivePlan({ state }: { state: CartState }) {
   const budget = state.cart!.budget_ntd;
   const unavailable = state.lines.filter((l) => !l.available).length;
   const changed = state.lines.filter((l) => l.available && l.price_changed).length;
-  const exclude = new Set(state.lines.map((l) => l.menu_item_id));
   const onError = (m: string) => toast(m, 'error');
 
   const summary = (
@@ -402,13 +551,15 @@ function ActivePlan({ state }: { state: CartState }) {
             </div>
           ) : (
             <ul className="space-y-3" aria-label="Items in your plan">
-              {state.lines.map((l) => (
-                <LineRow key={l.cart_item_id} line={l} remaining={state.remaining} onError={onError} />
-              ))}
+              <AnimatePresence initial={false}>
+                {state.lines.map((l) => (
+                  <LineRow key={l.cart_item_id} line={l} remaining={state.remaining} onError={onError} />
+                ))}
+              </AnimatePresence>
             </ul>
           )}
 
-          <Suggestions remaining={state.remaining} exclude={exclude} />
+          <AffordableOffers remaining={state.remaining} />
         </div>
 
         {/* Desktop: sticky summary */}

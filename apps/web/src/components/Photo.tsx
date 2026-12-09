@@ -4,8 +4,11 @@ import { Camera, ChevronLeft, ChevronRight, Expand, X } from 'lucide-react';
 import { mediaUrl } from '../content/assets';
 
 /**
- * Real listing photos (uploaded by stall owners) or an honest placeholder.
- * No illustration or stock image ever stands in for a real dish here.
+ * Listing images resolve in a fixed order:
+ *   1. the stall owner's own cover photo (served from /api/media);
+ *   2. a curated reference photo of the same canonical dish, labelled
+ *      "Reference photo" so it never passes as the stall's own picture;
+ *   3. the neutral "Photo coming soon" placeholder (also used if a file fails).
  */
 export function PhotoComingSoon({ compact = false, label = 'Photo coming soon' }: { compact?: boolean; label?: string }) {
   return (
@@ -16,8 +19,17 @@ export function PhotoComingSoon({ compact = false, label = 'Photo coming soon' }
   );
 }
 
+/** Static reference photo shipped with the site (see docs/MEDIA_SOURCES.csv). */
+export function refPhotoUrl(base: string, size: 'thumb' | 'full' = 'thumb') {
+  return `/images/dishes/${base}-${size === 'full' ? 1200 : 480}.webp`;
+}
+
+export const REF_PHOTO_NOTE = 'Reference photo of this dish, not taken at this stall';
+
 export function ListingPhoto({
   coverKey,
+  refPhoto,
+  refCredit,
   alt,
   size = 'thumb',
   priority = false,
@@ -25,25 +37,44 @@ export function ListingPhoto({
   className = '',
 }: {
   coverKey: string | null | undefined;
+  refPhoto?: string | null;
+  /** Creator and licence, e.g. "Photo: Jane Doe, CC BY-SA 4.0". */
+  refCredit?: string | null;
   alt: string;
   size?: 'thumb' | 'full';
   priority?: boolean;
   compact?: boolean;
   className?: string;
 }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [coverKey]);
-  if (!coverKey || failed) return <PhotoComingSoon compact={compact} />;
-  return (
-    <img
-      src={mediaUrl(coverKey, size)}
-      alt={alt}
-      loading={priority ? 'eager' : 'lazy'}
-      decoding="async"
-      onError={() => setFailed(true)}
-      className={`h-full w-full object-cover ${className}`}
-    />
-  );
+  const [failed, setFailed] = useState<'none' | 'cover' | 'ref'>('none');
+  useEffect(() => setFailed('none'), [coverKey, refPhoto]);
+  const imgClass = `photo-img h-full w-full object-cover ${className}`;
+  if (coverKey && failed === 'none')
+    return (
+      <img
+        src={mediaUrl(coverKey, size)}
+        alt={alt}
+        loading={priority ? 'eager' : 'lazy'}
+        decoding="async"
+        onError={() => setFailed('cover')}
+        className={imgClass}
+      />
+    );
+  if (refPhoto && failed !== 'ref')
+    return (
+      <span className="relative block h-full w-full" title={refCredit ? `${REF_PHOTO_NOTE}. ${refCredit}` : REF_PHOTO_NOTE}>
+        <img
+          src={refPhotoUrl(refPhoto, size)}
+          alt={alt}
+          loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
+          onError={() => setFailed('ref')}
+          className={imgClass}
+        />
+        {!compact && <span className="ref-badge">Reference photo</span>}
+      </span>
+    );
+  return <PhotoComingSoon compact={compact} />;
 }
 
 export interface GalleryImage {
@@ -55,13 +86,50 @@ export interface GalleryImage {
 }
 
 /** Cover + thumbnails, opening a keyboard-accessible lightbox. */
-export function Gallery({ images, name }: { images: GalleryImage[]; name: string }) {
+export function Gallery({
+  images,
+  name,
+  reference,
+}: {
+  images: GalleryImage[];
+  name: string;
+  /** Shown only when the stall has no photos of its own. */
+  reference?: { base: string; alt: string; width: number; height: number; credit: string | null; source: string | null } | null;
+}) {
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
   const count = images.length;
   const go = useCallback((delta: number) => setIndex((i) => (i + delta + count) % count), [count]);
   useEffect(() => setIndex(0), [images]);
 
+  if (!count && reference) {
+    return (
+      <figure>
+        <div className="relative aspect-[4/3] overflow-hidden rounded-[20px] border border-line bg-raised">
+          <ListingPhoto coverKey={null} refPhoto={reference.base} refCredit={reference.credit} alt={reference.alt} size="full" priority />
+        </div>
+        <figcaption className="mt-2 text-xs text-muted">
+          Reference photo of this dish. {name.split(' at ').pop()} has not added its own photo yet, so this shows what the dish usually looks like,
+          not this stall's serving.
+          {reference.credit && (
+            <>
+              {' '}
+              {reference.credit}
+              {reference.source && (
+                <>
+                  {' · '}
+                  <a className="link" href={reference.source} target="_blank" rel="noopener noreferrer">
+                    Source
+                  </a>
+                </>
+              )}
+              .
+            </>
+          )}
+        </figcaption>
+      </figure>
+    );
+  }
   if (!count) {
     return (
       <div className="relative aspect-[4/3] overflow-hidden rounded-[20px] border border-line">
@@ -81,9 +149,10 @@ export function Gallery({ images, name }: { images: GalleryImage[]; name: string
         aria-label={`Open photo ${index + 1} of ${count} full size`}
       >
         <img
+          key={current.storage_key}
           src={mediaUrl(current.storage_key)}
           alt={altFor(current, index)}
-          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+          className="anim-fade h-full w-full object-cover transition-transform duration-(--dur-control) group-hover:scale-[1.02]"
           decoding="async"
         />
         <span className="chip absolute right-3 bottom-3 bg-night/75 text-on-night">
