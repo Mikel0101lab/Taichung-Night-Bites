@@ -1,11 +1,18 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="Explore Taichung's night markets, compare stall prices, and find dishes worth trying." />
-    <meta name="theme-color" content="#171411" />
+    <meta
+      name="description"
+      content="Find your next favorite bite in Taichung. Explore the markets, compare menus, and build a snack plan that fits your budget."
+    />
+    <meta name="theme-color" content="#fafaf7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111512" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Sets data-theme before first paint (external file: the CSP blocks inline scripts). -->
+    <script src="/theme-init.js"></script>
     <title>Taichung Night Bites</title>
   </head>
   <body>

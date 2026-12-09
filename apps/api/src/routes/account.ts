@@ -1,9 +1,11 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
 import { USER_COLUMNS, endSession, issueCsrfToken, requireUser, startSession, type SessionUser } from '../auth.js';
 import { config } from '../config.js';
-import { execute, select, selectOne } from '../db.js';
+import { execute, select, selectOne, withTransaction } from '../db.js';
+import { PUBLIC_LISTING } from '../sql/queries.js';
 import { HttpError, notFound } from '../errors.js';
 import { idParam, loginBody, registerBody, reviewBody } from '../validate.js';
 
@@ -49,17 +51,50 @@ accountRouter.get('/auth/me', (req, res) => {
   res.json({ user: req.user ? publicUser(req.user) : null });
 });
 
+export const hashInviteCode = (code: string) => crypto.createHash('sha256').update(code.trim()).digest('hex');
+
+/**
+ * Register. The stored role is decided HERE, never copied from the request:
+ *  - 'user' and 'owner' are open choices (an owner still needs an admin to
+ *    approve each stall before anything is public);
+ *  - 'admin' requires a valid, unexpired, unused invitation code, redeemed
+ *    in the same transaction (row lock), so a code works exactly once.
+ */
 accountRouter.post('/auth/register', authLimiter, async (req, res) => {
   const body = registerBody.parse(req.body);
   const hash = await bcrypt.hash(body.password, BCRYPT_COST);
-  // role is never taken from the request: new accounts are always 'user'.
-  const result = await execute(
-    `INSERT INTO Users (first_name, last_name, nickname, email, phone, password_hash, role, created_at, is_active)
-     VALUES (?, ?, ?, ?, ?, ?, 'user', UTC_TIMESTAMP(), TRUE)`,
-    [body.first_name, body.last_name, body.nickname, body.email, body.phone, hash],
-  );
-  const user = await selectOne<SessionUser>(`SELECT ${USER_COLUMNS} FROM Users WHERE user_id = ?`, [result.insertId]);
-  await startSession(res, result.insertId);
+  const role = body.account_type;
+
+  const userId = await withTransaction(async (conn) => {
+    let invitationId: number | null = null;
+    if (role === 'admin') {
+      const invite = await selectOne<{ invitation_id: number; email: string | null; expired: number; used_at: string | null }>(
+        `SELECT invitation_id, email, (expires_at <= UTC_TIMESTAMP()) AS expired, used_at
+         FROM Admin_Invitation WHERE token_hash = ? FOR UPDATE`,
+        [hashInviteCode(body.invite_code ?? '')],
+        conn,
+      );
+      const invalid = new HttpError(400, 'That invitation code is not valid, has expired, or was already used.', 'bad_invite', {
+        fields: { invite_code: ['Check the code or ask an administrator for a new one.'] },
+      });
+      if (!invite || invite.used_at || invite.expired) throw invalid;
+      if (invite.email && invite.email !== body.email) throw invalid;
+      invitationId = invite.invitation_id;
+    }
+    const result = await execute(
+      `INSERT INTO Users (first_name, last_name, nickname, email, phone, password_hash, role, created_at, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), TRUE)`,
+      [body.first_name, body.last_name, body.nickname, body.email, body.phone, hash, role],
+      conn,
+    );
+    if (invitationId) {
+      await execute(`UPDATE Admin_Invitation SET used_at = UTC_TIMESTAMP(), used_by = ? WHERE invitation_id = ?`, [result.insertId, invitationId], conn);
+    }
+    return result.insertId;
+  });
+
+  const user = await selectOne<SessionUser>(`SELECT ${USER_COLUMNS} FROM Users WHERE user_id = ?`, [userId]);
+  await startSession(res, userId);
   res.status(201).json({ user: publicUser(user!) });
 });
 
@@ -103,8 +138,16 @@ accountRouter.get('/me/reviews', requireUser, async (req, res) => {
 accountRouter.post('/menu-items/:id/reviews', writeLimiter, requireUser, async (req, res) => {
   const menuItemId = idParam.parse(req.params.id);
   const { rating, comment } = reviewBody.parse(req.body);
-  const exists = await selectOne(`SELECT menu_item_id FROM Menu_Item WHERE menu_item_id = ?`, [menuItemId]);
-  if (!exists) throw notFound('Menu item');
+  // Only public listings can be reviewed, and never by the stall's own owner.
+  const item = await selectOne<{ owner_user_id: number | null }>(
+    `SELECT s.owner_user_id FROM Menu_Item mi JOIN Stall s ON s.stall_id = mi.stall_id
+     WHERE mi.menu_item_id = ? AND ${PUBLIC_LISTING}`,
+    [menuItemId],
+  );
+  if (!item) throw notFound('Menu item');
+  if (item.owner_user_id !== null && item.owner_user_id === req.user!.user_id) {
+    throw new HttpError(403, 'Owners cannot review listings at their own stall.', 'own_stall');
+  }
   try {
     const result = await execute(
       `INSERT INTO Review (menu_item_id, user_id, rating, comment, created_at)

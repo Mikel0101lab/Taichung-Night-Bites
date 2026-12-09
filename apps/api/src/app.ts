@@ -9,6 +9,9 @@ import { pool } from './db.js';
 import { HttpError, errorHandler } from './errors.js';
 import { accountRouter } from './routes/account.js';
 import { adminRouter } from './routes/admin.js';
+import { cartRouter } from './routes/cart.js';
+import { mediaRouter } from './routes/media.js';
+import { ownerRouter } from './routes/owner.js';
 import { publicRouter } from './routes/public.js';
 
 export function createApp() {
@@ -21,7 +24,7 @@ export function createApp() {
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          imgSrc: ["'self'", 'data:'],
+          imgSrc: ["'self'", 'data:', 'blob:'], // blob: = local previews before an upload
           styleSrc: ["'self'", "'unsafe-inline'"],
           fontSrc: ["'self'", 'data:'],
           scriptSrc: ["'self'"],
@@ -47,7 +50,10 @@ export function createApp() {
   api.use(loadUser);
   api.use(csrfProtection);
   api.use(publicRouter);
+  api.use(mediaRouter);
   api.use(accountRouter);
+  api.use('/cart', cartRouter);
+  api.use('/owner', ownerRouter);
   api.use('/admin', adminRouter);
   api.use((_req, _res, next) => next(new HttpError(404, 'API route not found.', 'not_found')));
   app.use('/api', api);

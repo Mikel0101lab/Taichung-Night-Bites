@@ -5,7 +5,8 @@
  */
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Check, Copy, KeyRound, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ILLUSTRATION_KEYS } from '../../components/DishArt';
 import { ConfirmDialog, ErrorState, Field, Pagination, Skeleton, Stars, StatusMessage, useSubmitGuard } from '../../components/ui';
 import { ApiError, api, qs } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -60,9 +61,9 @@ function Section({ title, description, action, children }: { title: string; desc
 
 function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-[16px] border border-line bg-surface">
+    <div className="relative overflow-x-auto rounded-[16px] border border-line bg-surface">
       <table className="w-full min-w-[640px] text-left text-[0.93rem]">
-        <thead className="border-b border-line bg-paper-deep/60 text-sm text-muted">
+        <thead className="border-b border-line bg-raised/60 text-sm text-muted">
           <tr>
             {head.map((h) => (
               <th key={h} scope="col" className="px-4 py-3 font-semibold">
@@ -86,7 +87,7 @@ function RowActions({ onEdit, onDelete, label }: { onEdit?: () => void; onDelete
         </button>
       )}
       {onDelete && (
-        <button className="btn btn-sm ml-2 text-[#9b1c1c] hover:bg-[#fdecea]" onClick={onDelete}>
+        <button className="btn btn-sm ml-2 text-danger hover:bg-danger-soft" onClick={onDelete}>
           <Trash2 size={14} aria-hidden="true" /> Delete<span className="sr-only"> {label}</span>
         </button>
       )}
@@ -96,7 +97,7 @@ function RowActions({ onEdit, onDelete, label }: { onEdit?: () => void; onDelete
 
 function Panel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
-    <div className="card mb-6 border-ink p-5 md:p-6">
+    <div className="card mb-6 border-fg p-5 md:p-6">
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-2xl">{title}</h2>
         <button className="btn btn-secondary btn-sm" onClick={onClose}>
@@ -153,15 +154,27 @@ function Dashboard() {
     ['Reviews', c.reviews, '/admin/reviews'],
     ['Users', c.users, '/admin/users'],
     ['Active admins', c.active_admins, '/admin/users'],
+    ['Active store owners', c.active_owners, '/admin/users'],
+    ['Applications to review', c.pending_applications, '/admin/applications'],
   ] as const;
   return (
     <Section title="Overview" description="Live counts from the database.">
+      {c.pending_applications > 0 && (
+        <p role="status" className="mb-5 rounded-xl bg-warning-soft p-4 text-sm">
+          <strong>
+            {c.pending_applications} stall application{c.pending_applications === 1 ? '' : 's'} waiting for review.
+          </strong>{' '}
+          <Link to="/admin/applications" className="link">
+            Review now
+          </Link>
+        </p>
+      )}
       <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {tiles.map(([label, n, to]) => (
           <li key={label}>
             <Link to={to} className="card card-interactive block p-4">
               <span className="text-sm text-muted">{label}</span>
-              <span className="tabular block font-display text-4xl">{n}</span>
+              <span className="tabular block text-4xl font-bold">{n}</span>
             </Link>
           </li>
         ))}
@@ -181,7 +194,7 @@ function Dashboard() {
 
 /* ---------------------------------------------------------------- markets */
 const EMPTY_MARKET = {
-  name: '', district: '', address: '', latitude: '', longitude: '', description: '',
+  name: '', district: '', address: '', address_zh: '', latitude: '', longitude: '', description: '',
   open_time: '', close_time: '', open_days: '', transport_info: '', payment_info: '',
 };
 
@@ -242,7 +255,8 @@ function MarketsAdmin() {
           <form onSubmit={save} className="grid gap-4 md:grid-cols-2" noValidate>
             {input('name', 'Name *', { required: true, maxLength: 60 })}
             {input('district', 'District', { maxLength: 40 })}
-            <div className="md:col-span-2">{input('address', 'Address', { maxLength: 150 })}</div>
+            {input('address', 'Address (English)', { maxLength: 150 })}
+            {input('address_zh', 'Address (Traditional Chinese)', { maxLength: 150, lang: 'zh-Hant' })}
             {input('latitude', 'Latitude', { inputMode: 'decimal' })}
             {input('longitude', 'Longitude', { inputMode: 'decimal' })}
             {input('open_time', 'Opens (HH:MM)', { type: 'time' })}
@@ -291,14 +305,22 @@ function StallsAdmin() {
   const markets = useApi<{ markets: any[] }>('/admin/markets');
   const [filter, setFilter] = useState('');
   const list = useApi<{ stalls: any[] }>(`/admin/stalls${qs({ market: filter })}`);
-  const [editing, setEditing] = useState<{ id: number | null; market_id: string; stall_name: string; location_note: string } | null>(null);
+  const owners = useApi<{ users: any[] }>('/admin/users');
+  const ownerAccounts = (owners.data?.users ?? []).filter((u) => u.role === 'owner' && u.is_active);
+  const [editing, setEditing] = useState<{ id: number | null; market_id: string; stall_name: string; location_note: string; description: string; owner_user_id: string } | null>(null);
   const [del, setDel] = useState<{ label: string; url: string } | null>(null);
   const a = useAction();
 
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!editing) return;
-    const body = { market_id: editing.market_id, stall_name: editing.stall_name, location_note: editing.location_note };
+    const body = {
+      market_id: editing.market_id,
+      stall_name: editing.stall_name,
+      location_note: editing.location_note,
+      description: editing.description,
+      owner_user_id: editing.owner_user_id,
+    };
     a.run(
       () => (editing.id ? api(`/admin/stalls/${editing.id}`, { method: 'PUT', body }) : api('/admin/stalls', { method: 'POST', body })),
       editing.id ? 'Stall updated.' : 'Stall created.',
@@ -312,9 +334,9 @@ function StallsAdmin() {
   return (
     <Section
       title="Stalls"
-      description="Every stall belongs to exactly one market."
+      description="Every stall belongs to exactly one market. Stalls you add here are approved straight away; owner applications go through Applications."
       action={
-        <button className="btn btn-primary" onClick={() => setEditing({ id: null, market_id: filter, stall_name: '', location_note: '' })}>
+        <button className="btn btn-primary" onClick={() => setEditing({ id: null, market_id: filter, stall_name: '', location_note: '', description: '', owner_user_id: '' })}>
           <Plus size={16} aria-hidden="true" /> Add stall
         </button>
       }
@@ -338,6 +360,21 @@ function StallsAdmin() {
             </Field>
             <Field id="s-note" label="Location note" error={err(a.fieldErrors, 'location_note')}>
               <input id="s-note" className="input" maxLength={120} value={editing.location_note} onChange={(e) => setEditing({ ...editing, location_note: e.target.value })} />
+            </Field>
+            <div className="md:col-span-2">
+              <Field id="s-desc" label="Description" error={err(a.fieldErrors, 'description')}>
+                <textarea id="s-desc" className="input min-h-20" maxLength={500} value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
+              </Field>
+            </div>
+            <Field id="s-owner" label="Store owner" error={err(a.fieldErrors, 'owner_user_id')} hint="Only active store-owner accounts can be assigned.">
+              <select id="s-owner" className="input" value={editing.owner_user_id} onChange={(e) => setEditing({ ...editing, owner_user_id: e.target.value })}>
+                <option value="">No owner (managed by admins)</option>
+                {ownerAccounts.map((u) => (
+                  <option key={u.user_id} value={u.user_id}>
+                    {u.nickname} · {u.email}
+                  </option>
+                ))}
+              </select>
             </Field>
             <div className="md:col-span-3">
               <button className="btn btn-primary" disabled={a.busy}>
@@ -363,17 +400,31 @@ function StallsAdmin() {
       ) : !list.data ? (
         <Skeleton className="h-40" />
       ) : (
-        <Table head={['ID', 'Stall', 'Market', 'Location', 'Menu items', '']}>
+        <Table head={['ID', 'Stall', 'Market', 'Status', 'Owner', 'Menu items', '']}>
           {list.data.stalls.map((s) => (
             <tr key={s.stall_id}>
               <td className="tabular px-4 py-2.5 text-muted">{s.stall_id}</td>
               <td className="px-4 py-2.5 font-semibold">{s.stall_name}</td>
               <td className="px-4 py-2.5">{s.market_name}</td>
-              <td className="px-4 py-2.5 text-muted">{s.location_note ?? '—'}</td>
+              <td className="px-4 py-2.5">
+                <StallStatusChip status={s.status} />
+              </td>
+              <td className="px-4 py-2.5 text-muted">
+                {s.owner_user_id ? ownerAccounts.find((u) => u.user_id === s.owner_user_id)?.nickname ?? `#${s.owner_user_id}` : '—'}
+              </td>
               <td className="tabular px-4 py-2.5">{s.menu_item_count}</td>
               <RowActions
                 label={s.stall_name}
-                onEdit={() => setEditing({ id: s.stall_id, market_id: String(s.market_id), stall_name: s.stall_name, location_note: s.location_note ?? '' })}
+                onEdit={() =>
+                  setEditing({
+                    id: s.stall_id,
+                    market_id: String(s.market_id),
+                    stall_name: s.stall_name,
+                    location_note: s.location_note ?? '',
+                    description: s.description ?? '',
+                    owner_user_id: s.owner_user_id ? String(s.owner_user_id) : '',
+                  })
+                }
                 onDelete={() => setDel({ label: s.stall_name, url: `/admin/stalls/${s.stall_id}` })}
               />
             </tr>
@@ -389,7 +440,14 @@ function StallsAdmin() {
 function DishesAdmin() {
   const list = useApi<{ dishes: any[] }>('/admin/dishes');
   const ingredients = useApi<{ ingredients: any[] }>('/admin/ingredients');
-  const [editing, setEditing] = useState<{ id: number | null; dish_name: string; description: string; category: string; ingredient_ids: number[] } | null>(null);
+  const [editing, setEditing] = useState<{
+    id: number | null;
+    dish_name: string;
+    description: string;
+    category: string;
+    illustration_key: string;
+    ingredient_ids: number[];
+  } | null>(null);
   const [del, setDel] = useState<{ label: string; url: string } | null>(null);
   const a = useAction();
 
@@ -413,7 +471,7 @@ function DishesAdmin() {
       title="Dishes & ingredient links"
       description="Saving a dish replaces its ingredient links in one transaction. A dish with no links is shown publicly as “Ingredients unknown”."
       action={
-        <button className="btn btn-primary" onClick={() => setEditing({ id: null, dish_name: '', description: '', category: 'snack', ingredient_ids: [] })}>
+        <button className="btn btn-primary" onClick={() => setEditing({ id: null, dish_name: '', description: '', category: 'snack', illustration_key: '', ingredient_ids: [] })}>
           <Plus size={16} aria-hidden="true" /> Add dish
         </button>
       }
@@ -434,6 +492,16 @@ function DishesAdmin() {
                 ))}
               </select>
             </Field>
+            <Field id="d-art" label="Home-page cartoon" hint="Only used on the home page. Other pages show real stall photos.">
+              <select id="d-art" className="input" value={editing.illustration_key} onChange={(e) => setEditing({ ...editing, illustration_key: e.target.value })}>
+                <option value="">Category default</option>
+                {ILLUSTRATION_KEYS.map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+            </Field>
             <div className="md:col-span-2">
               <Field id="d-desc" label="Description">
                 <textarea id="d-desc" className="input min-h-20" value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
@@ -446,7 +514,7 @@ function DishesAdmin() {
                   <label key={i.ingredient_id} className="flex min-h-9 items-center gap-2 text-sm">
                     <input
                       type="checkbox"
-                      className="h-4 w-4 accent-[#a52d0d]"
+                      className="h-4 w-4 accent-[var(--tnb-accent)]"
                       checked={editing.ingredient_ids.includes(i.ingredient_id)}
                       onChange={() =>
                         setEditing({
@@ -458,7 +526,7 @@ function DishesAdmin() {
                       }
                     />
                     {i.ingredient_name}
-                    {i.allergen_flag ? <span className="text-xs text-[#9b1c1c]">allergen</span> : null}
+                    {i.allergen_flag ? <span className="text-xs text-danger">allergen</span> : null}
                   </label>
                 ))}
               </div>
@@ -486,7 +554,16 @@ function DishesAdmin() {
               <td className="tabular px-4 py-2.5">{d.menu_item_count}</td>
               <RowActions
                 label={d.dish_name}
-                onEdit={() => setEditing({ id: d.dish_id, dish_name: d.dish_name, description: d.description ?? '', category: d.category, ingredient_ids: d.ingredient_ids })}
+                onEdit={() =>
+                  setEditing({
+                    id: d.dish_id,
+                    dish_name: d.dish_name,
+                    description: d.description ?? '',
+                    category: d.category,
+                    illustration_key: d.illustration_key ?? '',
+                    ingredient_ids: d.ingredient_ids,
+                  })
+                }
                 onDelete={() => setDel({ label: d.dish_name, url: `/admin/dishes/${d.dish_id}` })}
               />
             </tr>
@@ -537,7 +614,7 @@ function IngredientsAdmin() {
               </Field>
             </div>
             <label className="flex min-h-11 items-center gap-2">
-              <input type="checkbox" className="h-5 w-5 accent-[#a52d0d]" checked={editing.allergen_flag} onChange={(e) => setEditing({ ...editing, allergen_flag: e.target.checked })} />
+              <input type="checkbox" className="h-5 w-5 accent-[var(--tnb-accent)]" checked={editing.allergen_flag} onChange={(e) => setEditing({ ...editing, allergen_flag: e.target.checked })} />
               Recorded allergen
             </label>
             <button className="btn btn-primary" disabled={a.busy}>
@@ -578,7 +655,7 @@ function MenuItemsAdmin() {
   const dishes = useApi<{ dishes: any[] }>('/admin/dishes');
   const [marketFilter, setMarketFilter] = useState('');
   const list = useApi<{ menuItems: any[] }>(`/admin/menu-items${qs({ market: marketFilter })}`);
-  const [form, setForm] = useState<{ id: number | null; market_id: string; stall_id: string; dish_id: string; price_ntd: string } | null>(null);
+  const [form, setForm] = useState<{ id: number | null; market_id: string; stall_id: string; dish_id: string; price_ntd: string; status: string } | null>(null);
   const stalls = useApi<{ stalls: any[] }>(form?.market_id ? `/admin/stalls?market=${form.market_id}` : null);
   const [del, setDel] = useState<{ label: string; url: string } | null>(null);
   const a = useAction();
@@ -589,9 +666,9 @@ function MenuItemsAdmin() {
     a.run(
       () =>
         form.id
-          ? api(`/admin/menu-items/${form.id}`, { method: 'PUT', body: { price_ntd: form.price_ntd } })
+          ? api(`/admin/menu-items/${form.id}`, { method: 'PUT', body: { price_ntd: form.price_ntd, status: form.status } })
           : api('/admin/menu-items', { method: 'POST', body: { stall_id: form.stall_id, dish_id: form.dish_id, price_ntd: form.price_ntd } }),
-      form.id ? 'Price updated.' : 'Menu item created.',
+      form.id ? 'Listing updated.' : 'Menu item created.',
       () => {
         setForm(null);
         list.reload();
@@ -602,16 +679,16 @@ function MenuItemsAdmin() {
   return (
     <Section
       title="Menu items & prices"
-      description="A menu item is one stall selling one dish at its own price. Choose the market first, then its stall. Only the price can be edited, so existing reviews stay attached to the right food."
+      description="A menu item is one stall selling one dish at its own price. Only the price and visibility can be edited here, so existing reviews stay attached to the right food. Items you add are published straight away."
       action={
-        <button className="btn btn-primary" onClick={() => setForm({ id: null, market_id: marketFilter, stall_id: '', dish_id: '', price_ntd: '' })}>
+        <button className="btn btn-primary" onClick={() => setForm({ id: null, market_id: marketFilter, stall_id: '', dish_id: '', price_ntd: '', status: 'published' })}>
           <Plus size={16} aria-hidden="true" /> Add menu item
         </button>
       }
     >
       <StatusMessage kind={a.status?.kind ?? null}>{a.status?.text}</StatusMessage>
       {form && (
-        <Panel title={form.id ? 'Edit price' : 'New menu item'} onClose={() => setForm(null)}>
+        <Panel title={form.id ? 'Edit listing' : 'New menu item'} onClose={() => setForm(null)}>
           <form onSubmit={save} className="grid gap-4 md:grid-cols-4" noValidate>
             {!form.id && (
               <>
@@ -650,6 +727,15 @@ function MenuItemsAdmin() {
             <Field id="mi-price" label="Price (NT$) *" error={err(a.fieldErrors, 'price_ntd')} hint="Whole number above 0.">
               <input id="mi-price" className="input tabular" type="number" min={1} step={1} inputMode="numeric" value={form.price_ntd} onChange={(e) => setForm({ ...form, price_ntd: e.target.value })} />
             </Field>
+            {form.id && (
+              <Field id="mi-status" label="Visibility" error={err(a.fieldErrors, 'status')}>
+                <select id="mi-status" className="input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                  <option value="published">Published</option>
+                  <option value="draft">Draft (hidden)</option>
+                  <option value="archived">Archived (hidden)</option>
+                </select>
+              </Field>
+            )}
             <div className="md:col-span-4">
               <button className="btn btn-primary" disabled={a.busy}>
                 {a.busy ? 'Saving…' : 'Save'}
@@ -674,7 +760,7 @@ function MenuItemsAdmin() {
       ) : !list.data ? (
         <Skeleton className="h-40" />
       ) : (
-        <Table head={['ID', 'Market', 'Stall', 'Dish', 'Price', 'Reviews', '']}>
+        <Table head={['ID', 'Market', 'Stall', 'Dish', 'Price', 'Status', 'Photos', 'Reviews', '']}>
           {list.data.menuItems.map((mi) => (
             <tr key={mi.menu_item_id}>
               <td className="tabular px-4 py-2.5 text-muted">{mi.menu_item_id}</td>
@@ -682,10 +768,27 @@ function MenuItemsAdmin() {
               <td className="px-4 py-2.5">{mi.stall_name}</td>
               <td className="px-4 py-2.5 font-semibold">{mi.dish_name}</td>
               <td className="tabular px-4 py-2.5">{formatNT(mi.price_ntd)}</td>
+              <td className="px-4 py-2.5">
+                <span className="flex flex-wrap gap-1">
+                  <span className={`chip ${mi.status === 'published' ? 'chip-accent' : ''}`}>{mi.status}</span>
+                  {mi.status === 'published' && !mi.is_available && <span className="chip chip-warning">sold out</span>}
+                  {mi.stall_status !== 'approved' && <span className="chip chip-danger">stall {mi.stall_status}</span>}
+                </span>
+              </td>
+              <td className="tabular px-4 py-2.5">{mi.image_count}</td>
               <td className="tabular px-4 py-2.5">{mi.review_count}</td>
               <RowActions
                 label={`${mi.dish_name} at ${mi.stall_name}`}
-                onEdit={() => setForm({ id: mi.menu_item_id, market_id: String(mi.market_id), stall_id: String(mi.stall_id), dish_id: String(mi.dish_id), price_ntd: String(mi.price_ntd) })}
+                onEdit={() =>
+                  setForm({
+                    id: mi.menu_item_id,
+                    market_id: String(mi.market_id),
+                    stall_id: String(mi.stall_id),
+                    dish_id: String(mi.dish_id),
+                    price_ntd: String(mi.price_ntd),
+                    status: mi.status,
+                  })
+                }
                 onDelete={() => setDel({ label: `${mi.dish_name} at ${mi.stall_name}`, url: `/admin/menu-items/${mi.menu_item_id}` })}
               />
             </tr>
@@ -757,7 +860,7 @@ function ReviewsAdmin() {
               <li key={r.review_id} className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <p className="text-sm text-muted">
-                    #{r.review_id} · <span className="font-semibold text-ink">{r.nickname}</span> (user #{r.user_id}) · {formatDate(r.created_at)}
+                    #{r.review_id} · <span className="font-semibold text-fg">{r.nickname}</span> (user #{r.user_id}) · {formatDate(r.created_at)}
                   </p>
                   <p className="mt-0.5">
                     <Link className="link" to={`/menu-items/${r.menu_item_id}`}>
@@ -770,7 +873,7 @@ function ReviewsAdmin() {
                   </div>
                   <p className="mt-1 text-[0.95rem] break-words">{r.comment ?? <em className="text-muted">No comment</em>}</p>
                 </div>
-                <button className="btn btn-sm shrink-0 text-[#9b1c1c] hover:bg-[#fdecea]" onClick={() => setDel({ label: `review #${r.review_id}`, url: `/admin/reviews/${r.review_id}` })}>
+                <button className="btn btn-sm shrink-0 text-danger hover:bg-danger-soft" onClick={() => setDel({ label: `review #${r.review_id}`, url: `/admin/reviews/${r.review_id}` })}>
                   <Trash2 size={14} aria-hidden="true" /> Delete
                 </button>
               </li>
@@ -821,7 +924,7 @@ function UsersAdmin() {
       ) : (
         <Table head={['ID', 'Name', 'Nickname', 'Email', 'Reviews', 'Role', 'Status', '']}>
           {list.data.users.map((u) => (
-            <tr key={u.user_id} className={u.is_active ? '' : 'bg-paper-deep/50 text-muted'}>
+            <tr key={u.user_id} className={u.is_active ? '' : 'bg-raised/50 text-muted'}>
               <td className="tabular px-4 py-2.5">{u.user_id}</td>
               <td className="px-4 py-2.5">
                 {u.first_name} {u.last_name}
@@ -834,12 +937,13 @@ function UsersAdmin() {
                   Role for {u.nickname}
                 </label>
                 <select id={`role-${u.user_id}`} className="input min-h-9 py-1" value={u.role} disabled={a.busy} onChange={(e) => update(u.user_id, { role: e.target.value }, `Role updated for ${u.nickname}.`)}>
-                  <option value="user">user</option>
-                  <option value="admin">admin</option>
+                  <option value="user">User</option>
+                  <option value="owner">Store owner</option>
+                  <option value="admin">Admin</option>
                 </select>
               </td>
               <td className="px-4 py-2.5">
-                <span className={`chip ${u.is_active ? 'bg-[#e6f2ec] text-jade' : ''}`}>{u.is_active ? 'Active' : 'Deactivated'}</span>
+                <span className={`chip ${u.is_active ? 'chip-accent' : ''}`}>{u.is_active ? 'Active' : 'Deactivated'}</span>
               </td>
               <td className="px-4 py-2.5 text-right">
                 <button className="btn btn-secondary btn-sm" disabled={a.busy} onClick={() => update(u.user_id, { is_active: !u.is_active }, `${u.nickname} ${u.is_active ? 'deactivated' : 'reactivated'}.`)}>
@@ -854,9 +958,334 @@ function UsersAdmin() {
   );
 }
 
+/* ----------------------------------------------------------- applications */
+type StallStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'suspended';
+const STALL_STATUS_LABEL: Record<StallStatus, [string, string]> = {
+  draft: ['Draft', ''],
+  pending: ['Pending review', 'chip-warning'],
+  approved: ['Approved', 'chip-accent'],
+  rejected: ['Rejected', 'chip-danger'],
+  suspended: ['Suspended', 'chip-danger'],
+};
+
+function StallStatusChip({ status }: { status: StallStatus }) {
+  const [label, chip] = STALL_STATUS_LABEL[status] ?? [status, ''];
+  return <span className={`chip ${chip}`}>{label}</span>;
+}
+
+const DECISION_LABEL = { approve: 'Approve', reject: 'Reject', suspend: 'Suspend', restore: 'Restore' } as const;
+type Decision = keyof typeof DECISION_LABEL;
+const DECISIONS_FOR: Record<StallStatus, Decision[]> = {
+  draft: [],
+  pending: ['approve', 'reject'],
+  approved: ['suspend'],
+  rejected: [],
+  suspended: ['restore'],
+};
+
+function ApplicationDetail({ stallId, onChanged }: { stallId: number; onChanged: () => void }) {
+  const { user } = useAuth();
+  const { data, error, reload } = useApi<{ stall: any; history: any[]; items: any[] }>(`/admin/applications/${stallId}`);
+  const [decision, setDecision] = useState<Decision | null>(null);
+  const [reason, setReason] = useState('');
+  const a = useAction();
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  if (!data) return <Skeleton className="h-48" />;
+  const s = data.stall;
+  const ownStall = s.owner_user_id === user?.user_id;
+  const needsReason = decision === 'reject' || decision === 'suspend';
+
+  const decide = (e: FormEvent) => {
+    e.preventDefault();
+    if (!decision) return;
+    a.run(
+      () => api(`/admin/stalls/${stallId}/decision`, { method: 'POST', body: { action: decision, reason } }),
+      `${s.stall_name}: ${DECISION_LABEL[decision].toLowerCase()} recorded.`,
+      () => {
+        setDecision(null);
+        setReason('');
+        reload();
+        onChanged();
+      },
+    );
+  };
+
+  const row = (label: string, value: ReactNode) => (
+    <div className="grid grid-cols-[150px_1fr] gap-3 py-1.5">
+      <dt className="text-muted">{label}</dt>
+      <dd className="min-w-0 break-words">{value ?? <span className="text-muted">—</span>}</dd>
+    </div>
+  );
+
+  return (
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-2xl">{s.stall_name}</h2>
+        <StallStatusChip status={s.status} />
+      </div>
+      <dl className="divide-y divide-line text-[0.95rem]">
+        {row('Market', s.market_name)}
+        {row('Location note', s.location_note)}
+        {row('Description', s.description)}
+        {row('Public phone', s.public_phone)}
+        {row('Public email', s.public_email)}
+        {row('Applicant', s.applicant_name)}
+        {row('Applicant phone', s.applicant_phone)}
+        {row('Owner account', s.owner_nickname ? `${s.owner_first_name ?? ''} ${s.owner_last_name ?? ''} (${s.owner_nickname}) · ${s.owner_email}` : null)}
+        {row('Submitted', s.submitted_at ? formatDate(s.submitted_at) : null)}
+        {row('Last decision', s.decided_at ? `${formatDate(s.decided_at)}${s.decision_reason ? ` · ${s.decision_reason}` : ''}` : null)}
+      </dl>
+
+      <StatusMessage kind={a.status?.kind ?? null}>{a.status?.text}</StatusMessage>
+      {ownStall ? (
+        <p className="rounded-xl bg-warning-soft p-4 text-sm">You own this stall, so another administrator has to review it.</p>
+      ) : DECISIONS_FOR[s.status as StallStatus]?.length ? (
+        <form onSubmit={decide} className="rounded-[16px] border border-line bg-raised p-4" noValidate>
+          <fieldset>
+            <legend className="field-label">Decision</legend>
+            <div className="flex flex-wrap gap-2">
+              {DECISIONS_FOR[s.status as StallStatus].map((d) => (
+                <label key={d} className={`chip min-h-10 cursor-pointer border px-4 ${decision === d ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface'}`}>
+                  <input type="radio" name="decision" className="sr-only" checked={decision === d} onChange={() => setDecision(d)} />
+                  {DECISION_LABEL[d]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {decision && (
+            <div className="mt-4">
+              <Field
+                id="decision-reason"
+                label={needsReason ? 'Reason for the owner *' : 'Note for the owner (optional)'}
+                error={err(a.fieldErrors, 'reason')}
+                hint={needsReason ? 'The owner sees this note and can fix the application.' : undefined}
+              >
+                <textarea id="decision-reason" className="input min-h-20" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+              </Field>
+              <button className={`btn mt-3 ${decision === 'approve' || decision === 'restore' ? 'btn-primary' : 'btn-danger'}`} disabled={a.busy}>
+                {a.busy ? 'Saving…' : `${DECISION_LABEL[decision]} ${s.stall_name}`}
+              </button>
+            </div>
+          )}
+        </form>
+      ) : (
+        <p className="text-sm text-muted">No decision is available while the stall is {String(s.status)}.</p>
+      )}
+
+      {data.items.length > 0 && (
+        <section>
+          <h3 className="text-lg font-bold">Listings ({data.items.length})</h3>
+          <ul className="mt-2 divide-y divide-line rounded-xl border border-line text-sm">
+            {data.items.map((i) => (
+              <li key={i.menu_item_id} className="flex justify-between gap-3 px-3 py-2">
+                <span>{i.item_name}</span>
+                <span className="text-muted">
+                  {formatNT(i.price_ntd)} · {i.status}
+                  {i.status === 'published' && !i.is_available ? ' · sold out' : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section>
+        <h3 className="text-lg font-bold">History</h3>
+        <ol className="mt-2 space-y-2 text-sm">
+          {data.history.map((h) => (
+            <li key={h.history_id} className="rounded-xl border border-line p-3">
+              <p>
+                <strong>
+                  {h.from_status ? `${h.from_status} → ` : ''}
+                  {h.to_status}
+                </strong>{' '}
+                · {h.actor} ({h.actor_role}) · {formatDate(h.created_at)}
+              </p>
+              {h.reason && <p className="mt-1 text-muted">{h.reason}</p>}
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
+  );
+}
+
+function ApplicationsAdmin() {
+  const [status, setStatus] = useState('pending');
+  const list = useApi<{ applications: any[] }>(`/admin/applications${qs({ status })}`);
+  const [open, setOpen] = useState<number | null>(null);
+  return (
+    <Section title="Stall applications" description="Store owners apply to list a stall. Approve to publish it, or reject with a note they can act on. You cannot review a stall you own.">
+      <div className="mb-4 flex flex-wrap gap-2" role="radiogroup" aria-label="Show applications by status">
+        {(['pending', 'approved', 'rejected', 'suspended', 'draft', 'all'] as const).map((s) => (
+          <label key={s} className={`chip min-h-10 cursor-pointer border px-4 capitalize ${status === s ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface'}`}>
+            <input
+              type="radio"
+              className="sr-only"
+              name="app-status"
+              checked={status === s}
+              onChange={() => {
+                setStatus(s);
+                setOpen(null);
+              }}
+            />
+            {s === 'pending' ? 'Pending review' : s}
+          </label>
+        ))}
+      </div>
+      {open && (
+        <Panel title="Application" onClose={() => setOpen(null)}>
+          <ApplicationDetail key={open} stallId={open} onChanged={list.reload} />
+        </Panel>
+      )}
+      {list.error ? (
+        <ErrorState error={list.error} onRetry={list.reload} />
+      ) : !list.data ? (
+        <Skeleton className="h-40" />
+      ) : list.data.applications.length === 0 ? (
+        <p className="rounded-xl bg-raised p-4 text-muted">Nothing here right now.</p>
+      ) : (
+        <Table head={['Stall', 'Market', 'Owner', 'Status', 'Submitted', '']}>
+          {list.data.applications.map((s) => (
+            <tr key={s.stall_id}>
+              <td className="px-4 py-2.5 font-semibold">{s.stall_name}</td>
+              <td className="px-4 py-2.5">{s.market_name}</td>
+              <td className="px-4 py-2.5 text-muted">{s.owner_nickname}</td>
+              <td className="px-4 py-2.5">
+                <StallStatusChip status={s.status} />
+              </td>
+              <td className="px-4 py-2.5 text-muted">{s.submitted_at ? formatDate(s.submitted_at) : '—'}</td>
+              <td className="px-4 py-2.5 text-right">
+                <button className="btn btn-secondary btn-sm" onClick={() => setOpen(s.stall_id)}>
+                  {s.status === 'pending' ? 'Review' : 'Open'}
+                  <span className="sr-only"> {s.stall_name}</span>
+                </button>
+              </td>
+            </tr>
+          ))}
+        </Table>
+      )}
+    </Section>
+  );
+}
+
+/* ------------------------------------------------------------ invitations */
+function InvitationsAdmin() {
+  const list = useApi<{ invitations: any[] }>('/admin/invitations');
+  const [email, setEmail] = useState('');
+  const [hours, setHours] = useState('72');
+  const [created, setCreated] = useState<{ code: string; hours: number } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [revoke, setRevoke] = useState<{ label: string; url: string } | null>(null);
+  const a = useAction();
+
+  const create = (e: FormEvent) => {
+    e.preventDefault();
+    setCreated(null);
+    setCopied(false);
+    let result: { code: string; expires_in_hours: number } | null = null;
+    a.run(
+      async () => {
+        result = await api<{ code: string; expires_in_hours: number }>('/admin/invitations', { method: 'POST', body: { email, expires_in_hours: hours } });
+      },
+      'Invitation created. Copy the code now — it is not shown again.',
+      () => {
+        if (result) setCreated({ code: result.code, hours: result.expires_in_hours });
+        setEmail('');
+        list.reload();
+      },
+    );
+  };
+
+  const copy = async () => {
+    if (!created) return;
+    try {
+      await navigator.clipboard.writeText(created.code);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const stateOf = (i: any) => (i.used_at ? ['Used', 'chip-accent'] : i.expired ? ['Expired', ''] : ['Active', 'chip-warning']);
+
+  return (
+    <Section title="Admin invitations" description="New administrators register with a single-use invitation code. Only a hash of each code is stored, so a code is shown once, right after you create it.">
+      <form onSubmit={create} className="card mb-6 grid gap-4 p-5 md:grid-cols-[1fr_180px_auto] md:items-end" noValidate>
+        <Field id="inv-email" label="For (optional)" error={err(a.fieldErrors, 'email')} hint="A note for your records. The code works for any email address.">
+          <input id="inv-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
+        </Field>
+        <Field id="inv-hours" label="Expires after" error={err(a.fieldErrors, 'expires_in_hours')}>
+          <select id="inv-hours" className="input" value={hours} onChange={(e) => setHours(e.target.value)}>
+            <option value="24">1 day</option>
+            <option value="72">3 days</option>
+            <option value="168">7 days</option>
+            <option value="336">14 days</option>
+          </select>
+        </Field>
+        <button className="btn btn-primary" disabled={a.busy}>
+          <KeyRound size={16} aria-hidden="true" /> {a.busy ? 'Creating…' : 'Create code'}
+        </button>
+      </form>
+      <StatusMessage kind={a.status?.kind ?? null}>{a.status?.text}</StatusMessage>
+      {created && (
+        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-[16px] border border-accent bg-accent-soft p-4">
+          <code className="rounded-lg bg-surface px-3 py-2 font-mono text-lg font-bold tracking-wide break-all">{created.code}</code>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copy()}>
+            {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />} {copied ? 'Copied' : 'Copy code'}
+          </button>
+          <span className="text-sm text-muted">Single use · expires in {created.hours} hours</span>
+        </div>
+      )}
+      {list.error ? (
+        <ErrorState error={list.error} onRetry={list.reload} />
+      ) : !list.data ? (
+        <Skeleton className="h-40" />
+      ) : list.data.invitations.length === 0 ? (
+        <p className="rounded-xl bg-raised p-4 text-muted">No invitations yet.</p>
+      ) : (
+        <Table head={['For', 'Created', 'Expires', 'Status', '']}>
+          {list.data.invitations.map((i) => {
+            const [label, chip] = stateOf(i);
+            return (
+              <tr key={i.invitation_id}>
+                <td className="px-4 py-2.5">{i.email ?? <span className="text-muted">anyone</span>}</td>
+                <td className="px-4 py-2.5 text-muted">
+                  {formatDate(i.created_at)} by {i.created_by_nickname}
+                </td>
+                <td className="px-4 py-2.5 text-muted">{formatDate(i.expires_at)}</td>
+                <td className="px-4 py-2.5">
+                  <span className={`chip ${chip}`}>{label}</span>
+                  {i.used_by_nickname && <span className="ml-2 text-sm text-muted">by {i.used_by_nickname}</span>}
+                </td>
+                <td className="px-4 py-2.5 text-right">
+                  {!i.used_at && (
+                    <button className="btn btn-sm text-danger hover:bg-danger-soft" onClick={() => setRevoke({ label: 'this invitation', url: `/admin/invitations/${i.invitation_id}` })}>
+                      <Trash2 size={14} aria-hidden="true" /> Revoke
+                    </button>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </Table>
+      )}
+      <DeleteFlow
+        target={revoke}
+        onClose={() => setRevoke(null)}
+        onDone={(st) => {
+          a.setStatus(st);
+          list.reload();
+        }}
+      />
+    </Section>
+  );
+}
+
 /* -------------------------------------------------------------------- app */
 const ADMIN_NAV = [
   ['', 'Overview'],
+  ['applications', 'Applications'],
   ['markets', 'Markets'],
   ['stalls', 'Stalls'],
   ['dishes', 'Dishes'],
@@ -864,12 +1293,13 @@ const ADMIN_NAV = [
   ['menu-items', 'Menu items'],
   ['reviews', 'Reviews'],
   ['users', 'Accounts'],
+  ['invitations', 'Admin invites'],
 ] as const;
 
 export default function AdminApp() {
   const { user, ready } = useAuth();
   if (!ready) return <div className="container-page py-16"><Skeleton className="h-64" /></div>;
-  if (!user) return <Navigate to="/signin?returnTo=%2Fadmin" replace />;
+  if (!user) return <Navigate to="/signin?next=%2Fadmin" replace />;
   if (user.role !== 'admin')
     return (
       <div className="container-page py-20 text-center">
@@ -882,7 +1312,7 @@ export default function AdminApp() {
 
   return (
     <div className="container-page grid gap-8 py-8 lg:grid-cols-[210px_1fr]">
-      <nav aria-label="Admin" className="lg:sticky lg:top-24 lg:self-start">
+      <nav aria-label="Admin" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
         <p className="mb-2 text-xs font-bold tracking-[0.14em] text-muted uppercase">Admin</p>
         <ul className="flex gap-1 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible">
           {ADMIN_NAV.map(([path, label]) => (
@@ -891,7 +1321,7 @@ export default function AdminApp() {
                 end={path === ''}
                 to={`/admin${path ? `/${path}` : ''}`}
                 className={({ isActive }) =>
-                  `flex min-h-10 items-center rounded-lg px-3 text-[0.95rem] font-semibold whitespace-nowrap ${isActive ? 'bg-ink text-paper' : 'text-muted hover:bg-paper-deep hover:text-ink'}`
+                  `flex min-h-10 items-center rounded-lg px-3 text-[0.95rem] font-semibold whitespace-nowrap ${isActive ? 'bg-accent text-on-accent' : 'text-muted hover:bg-raised hover:text-fg'}`
                 }
               >
                 {label}
@@ -903,6 +1333,7 @@ export default function AdminApp() {
       <div className="min-w-0">
         <Routes>
           <Route index element={<Dashboard />} />
+          <Route path="applications" element={<ApplicationsAdmin />} />
           <Route path="markets" element={<MarketsAdmin />} />
           <Route path="stalls" element={<StallsAdmin />} />
           <Route path="dishes" element={<DishesAdmin />} />
@@ -910,6 +1341,7 @@ export default function AdminApp() {
           <Route path="menu-items" element={<MenuItemsAdmin />} />
           <Route path="reviews" element={<ReviewsAdmin />} />
           <Route path="users" element={<UsersAdmin />} />
+          <Route path="invitations" element={<InvitationsAdmin />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Routes>
       </div>

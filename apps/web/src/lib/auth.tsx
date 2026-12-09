@@ -7,7 +7,7 @@ interface AuthValue {
   ready: boolean;
   refresh: () => Promise<void>;
   login: (email: string, password: string) => Promise<User>;
-  register: (body: Record<string, string>) => Promise<User>;
+  register: (body: Record<string, unknown>) => Promise<User>;
   logout: () => Promise<void>;
 }
 

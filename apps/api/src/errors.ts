@@ -35,6 +35,7 @@ function duplicateMessage(sqlMessage = ''): string {
   if (sqlMessage.includes('uq_market_name')) return 'A market with this name already exists.';
   if (sqlMessage.includes('uq_dish_name')) return 'A dish with this name already exists.';
   if (sqlMessage.includes('uq_ingredient_name')) return 'An ingredient with this name already exists.';
+  if (sqlMessage.includes('uq_budget_cart_item')) return 'That item is already in your plan.';
   return 'That record already exists.';
 }
 
@@ -47,7 +48,7 @@ export function translateDbError(err: unknown): HttpError | null {
   if (ER_NO_REFERENCED_ROW.includes(e.errno))
     return new HttpError(400, 'A linked record does not exist. Choose an existing one.', 'missing_reference');
   if (ER_CHECK_CONSTRAINT.includes(e.errno))
-    return new HttpError(400, 'A value is outside the allowed range (prices must be above 0, ratings 1–5).', 'check_failed');
+    return new HttpError(400, 'A value is outside the allowed range (prices must be above 0, ratings 1–5, quantities 1–20).', 'check_failed');
   if (e.errno === ER_BAD_NULL) return new HttpError(400, 'A required value is missing.', 'required');
   if (e.errno === ER_DATA_TOO_LONG) return new HttpError(400, 'A value is too long.', 'too_long');
   return null;
@@ -66,9 +67,18 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     });
     return;
   }
+  // Upload middleware (multer) errors.
+  if (err?.name === 'MulterError') {
+    const tooBig = err.code === 'LIMIT_FILE_SIZE';
+    res.status(tooBig ? 413 : 400).json({
+      error: { code: tooBig ? 'too_large' : 'bad_upload', message: tooBig ? 'Photos must be 5 MB or smaller.' : 'Upload one photo at a time.' },
+    });
+    return;
+  }
   const http = err instanceof HttpError ? err : translateDbError(err);
   if (http) {
-    res.status(http.status).json({ error: { code: http.code, message: http.message, details: http.details } });
+    const fields = (http.details as { fields?: Record<string, string[]> } | undefined)?.fields;
+    res.status(http.status).json({ error: { code: http.code, message: http.message, details: http.details, fields } });
     return;
   }
   if (err?.type === 'entity.parse.failed') {

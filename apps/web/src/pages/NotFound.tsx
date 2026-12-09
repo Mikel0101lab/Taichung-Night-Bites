@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 export default function NotFound() {
   return (
     <div className="container-page py-24 text-center">
-      <p className="font-display text-7xl text-ember">404</p>
+      <p className="text-7xl font-bold text-accent">404</p>
       <h1 className="mt-4 text-4xl" tabIndex={-1} data-page-heading>
         This stall has packed up
       </h1>

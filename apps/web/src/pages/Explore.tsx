@@ -81,7 +81,7 @@ function FilterControls({
           {['', ...CATEGORIES].map((c) => (
             <label key={c || 'all'} className="cursor-pointer">
               <input type="radio" name={`${idPrefix}-category`} className="peer sr-only" checked={value.category === c} onChange={() => set({ category: c })} />
-              <span className="inline-flex min-h-10 items-center rounded-full border border-line bg-surface px-3.5 text-sm font-semibold transition-colors peer-checked:border-ink peer-checked:bg-ink peer-checked:text-paper peer-focus-visible:outline-3 peer-focus-visible:outline-ember">
+              <span className="inline-flex min-h-10 items-center rounded-full border border-line bg-surface px-3.5 text-sm font-semibold transition-colors peer-checked:border-accent peer-checked:bg-accent peer-checked:text-on-accent peer-focus-visible:outline-3 peer-focus-visible:outline-accent">
                 {c ? categoryLabel(c) : 'All'}
               </span>
             </label>
@@ -109,23 +109,23 @@ function FilterControls({
         <legend className="field-label">Ingredients</legend>
         {peanutId && (
           <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-line bg-surface px-3">
-            <input type="checkbox" className="h-5 w-5 accent-[#a52d0d]" checked={value.exclude.includes(peanutId)} onChange={() => toggleExclude(peanutId)} />
+            <input type="checkbox" className="h-5 w-5 accent-[var(--tnb-accent)]" checked={value.exclude.includes(peanutId)} onChange={() => toggleExclude(peanutId)} />
             <span className="font-semibold">No peanuts listed</span>
           </label>
         )}
         <details className="mt-2 group">
-          <summary className="cursor-pointer py-2 text-sm font-semibold text-ember">Exclude other ingredients</summary>
+          <summary className="cursor-pointer py-2 text-sm font-semibold text-accent">Exclude other ingredients</summary>
           <div className="mt-1 grid max-h-56 grid-cols-2 gap-1 overflow-auto pr-1">
             {otherIngredients.map((i) => (
               <label key={i.ingredient_id} className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-                <input type="checkbox" className="h-4 w-4 accent-[#a52d0d]" checked={value.exclude.includes(String(i.ingredient_id))} onChange={() => toggleExclude(String(i.ingredient_id))} />
+                <input type="checkbox" className="h-4 w-4 accent-[var(--tnb-accent)]" checked={value.exclude.includes(String(i.ingredient_id))} onChange={() => toggleExclude(String(i.ingredient_id))} />
                 <span>{i.ingredient_name}</span>
               </label>
             ))}
           </div>
         </details>
         {value.exclude.length > 0 && (
-          <p className="mt-2 flex gap-1.5 rounded-lg bg-cream p-2.5 text-xs text-muted">
+          <p className="mt-2 flex gap-1.5 rounded-lg bg-raised p-2.5 text-xs text-muted">
             <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
             Based on each dish’s recorded ingredients. Recipes may vary by stall — always check with the seller. Dishes with unknown ingredients are hidden.
           </p>
@@ -200,7 +200,7 @@ export default function Explore() {
         One card per dish. Prices and ratings are calculated from the stalls in the market you choose.
       </PageIntro>
 
-      <div className="sticky top-[72px] z-30 -mx-4 border-b border-line bg-paper/95 px-4 py-3 backdrop-blur-md md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0">
+      <div className="sticky top-[72px] z-30 -mx-4 border-b border-line bg-canvas/95 px-4 py-3 backdrop-blur-md md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <label className="flex-1">
             <span className="sr-only">Search dishes, descriptions, or stall names</span>
@@ -236,7 +236,7 @@ export default function Explore() {
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-sans text-base font-bold">Filters</h2>
               {activeCount > 0 && (
-                <button className="text-sm font-semibold text-ember hover:underline" onClick={() => apply({ ...DEFAULTS, q: applied.q, sort: applied.sort })}>
+                <button className="text-sm font-semibold text-accent hover:underline" onClick={() => apply({ ...DEFAULTS, q: applied.q, sort: applied.sort })}>
                   Reset
                 </button>
               )}
@@ -281,7 +281,7 @@ export default function Explore() {
           )}
           {data && <Pagination page={page} total={data.total} pageSize={data.pageSize} onPage={(p) => apply(applied, p)} />}
           <p className="mt-10 text-sm text-muted">
-            <strong className="text-ink">Average price</strong> is the mean of the stall prices for a dish in scope. <strong className="text-ink">Price range</strong>{' '}
+            <strong className="text-fg">Average price</strong> is the mean of the stall prices for a dish in scope. <strong className="text-fg">Price range</strong>{' '}
             runs from the cheapest (“from” price) to the most expensive stall. Open a dish to see each stall’s own price.
           </p>
         </section>
@@ -289,11 +289,11 @@ export default function Explore() {
 
       <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="overlay fixed inset-0 z-50 bg-ink/50" />
-          <Dialog.Content className="sheet-bottom on-light fixed inset-x-0 bottom-0 z-50 flex max-h-[88vh] flex-col rounded-t-[24px] bg-paper">
+          <Dialog.Overlay className="overlay fixed inset-0 z-50 bg-night/50" />
+          <Dialog.Content className="sheet-bottom fixed inset-x-0 bottom-0 z-50 flex max-h-[88vh] flex-col rounded-t-[24px] bg-canvas">
           <div className="flex items-center justify-between border-b border-line px-5 py-3">
-            <Dialog.Title className="font-display text-2xl">Filters</Dialog.Title>
-            <Dialog.Close className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-paper-deep" aria-label="Close filters">
+            <Dialog.Title className="text-2xl font-bold">Filters</Dialog.Title>
+            <Dialog.Close className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-raised" aria-label="Close filters">
               <X size={20} />
             </Dialog.Close>
           </div>

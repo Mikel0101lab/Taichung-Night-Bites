@@ -46,6 +46,11 @@ export const config = {
   },
   demoPassword: env.DEMO_PASSWORD ?? '',
   allowDbReset: env.ALLOW_DB_RESET === 'true',
+  /** Persistent folder for uploaded menu photos (never served statically). */
+  uploadDir: path.resolve(
+    repoRoot,
+    isTest ? env.TEST_UPLOAD_DIR ?? '.local/test-uploads' : env.UPLOAD_DIR ?? 'uploads',
+  ),
   /** Session lifetime: 7 days. */
   sessionMaxAgeMs: 7 * 24 * 60 * 60 * 1000,
 };

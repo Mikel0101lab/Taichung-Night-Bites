@@ -40,7 +40,9 @@ interface Options {
 export async function api<T>(path: string, opts: Options = {}, retried = false): Promise<T> {
   const method = opts.method ?? 'GET';
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  // FormData (photo uploads) sets its own multipart Content-Type.
+  const isForm = typeof FormData !== 'undefined' && opts.body instanceof FormData;
+  if (opts.body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   if (method !== 'GET') headers['X-CSRF-Token'] = await csrfToken();
 
   let res: Response;
@@ -49,7 +51,7 @@ export async function api<T>(path: string, opts: Options = {}, retried = false):
       method,
       headers,
       credentials: 'same-origin',
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      body: opts.body === undefined ? undefined : isForm ? (opts.body as FormData) : JSON.stringify(opts.body),
       signal: opts.signal,
     });
   } catch (err) {
@@ -77,6 +79,66 @@ export async function api<T>(path: string, opts: Options = {}, retried = false):
     throw new ApiError(res.status, e.message ?? fallback, e.code, e.fields ?? {}, e.details);
   }
   return body as T;
+}
+
+/**
+ * Upload a FormData body with real progress (fetch cannot report upload
+ * progress). Same CSRF and error handling as api(). Aborting through
+ * `signal` rejects with a DOMException named "AbortError".
+ */
+export async function uploadWithProgress<T>(
+  path: string,
+  body: FormData,
+  opts: { onProgress?: (fraction: number) => void; signal?: AbortSignal } = {},
+  retried = false,
+): Promise<T> {
+  const token = await csrfToken(retried);
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api${path}`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('X-CSRF-Token', token);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) opts.onProgress?.(e.loaded / e.total);
+    };
+    const onAbort = () => xhr.abort();
+    opts.signal?.addEventListener('abort', onAbort, { once: true });
+    const done = () => opts.signal?.removeEventListener('abort', onAbort);
+    xhr.onabort = () => {
+      done();
+      reject(new DOMException('Upload cancelled', 'AbortError'));
+    };
+    xhr.onerror = () => {
+      done();
+      reject(new ApiError(0, 'We could not reach the server. Check your connection and try again.', 'network'));
+    };
+    xhr.onload = () => {
+      done();
+      let parsed: any = null;
+      try {
+        parsed = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        parsed = null;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(parsed as T);
+        return;
+      }
+      const e = parsed?.error ?? {};
+      if (e.code === 'csrf' && !retried) {
+        uploadWithProgress<T>(path, body, opts, true).then(resolve, reject);
+        return;
+      }
+      const fallback = xhr.status >= 500 ? 'The server had a problem. Please try again.' : 'The upload could not be completed.';
+      reject(new ApiError(xhr.status, e.message ?? fallback, e.code, e.fields ?? {}, e.details));
+    };
+    if (opts.signal?.aborted) {
+      reject(new DOMException('Upload cancelled', 'AbortError'));
+      return;
+    }
+    xhr.send(body);
+  });
 }
 
 /** Build a query string, skipping empty values. */

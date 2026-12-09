@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
-import { CheckCircle2, PenLine, Trash2 } from 'lucide-react';
+import { CheckCircle2, PenLine, Store, Trash2 } from 'lucide-react';
+import { AddToPlanButton } from '../components/AddToPlan';
+import { useRequireAuth } from '../components/AuthPrompt';
+import { Gallery, type GalleryImage } from '../components/Photo';
 import {
   Breadcrumbs,
   ConfirmDialog,
-  DishMedia,
   ErrorState,
   PageSkeleton,
   Pagination,
@@ -16,6 +18,7 @@ import {
 } from '../components/ui';
 import { ApiError, api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { takePendingAction } from '../lib/cart';
 import { useApi } from '../lib/useApi';
 import { categoryLabel, formatDate, formatNT, formatRating, plural } from '../lib/format';
 import type { Category, Ingredient, Review } from '../lib/types';
@@ -24,6 +27,9 @@ interface ItemData {
   item: {
     menu_item_id: number;
     price_ntd: number;
+    is_available: number;
+    item_name: string;
+    listing_description: string | null;
     dish_id: number;
     dish_name: string;
     description: string | null;
@@ -35,9 +41,11 @@ interface ItemData {
     market_name: string;
   };
   ingredients: Ingredient[];
+  images: GalleryImage[];
   summary: { avg_rating: number | null; review_count: number };
   distribution: { rating: number; count: number }[];
   myReview: Review | null;
+  isOwnStall: boolean;
 }
 
 function ReviewForm({
@@ -148,11 +156,10 @@ function ReviewForm({
 
 function ReviewArea({ data, onChanged }: { data: ItemData; onChanged: () => void }) {
   const { user, ready } = useAuth();
-  const location = useLocation();
+  const requireAuth = useRequireAuth();
   const [editing, setEditing] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
-  const returnTo = encodeURIComponent(`${location.pathname}#review`);
-  const { item, myReview } = data;
+  const { item, myReview, isOwnStall } = data;
 
   const saved = (message: string) => {
     setEditing(false);
@@ -164,14 +171,27 @@ function ReviewArea({ data, onChanged }: { data: ItemData; onChanged: () => void
   if (!user) {
     return (
       <div className="card p-6">
-        <h3 className="text-2xl">Tried {item.dish_name} at {item.stall_name}?</h3>
-        <p className="mt-2 text-muted">Sign in to rate this stall’s version. Browsing reviews never needs an account.</p>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Link to={`/signin?returnTo=${returnTo}`} className="btn btn-primary">
-            Sign in to review
-          </Link>
-          <Link to={`/register?returnTo=${returnTo}`} className="btn btn-secondary">
-            Create account
+        <h3 className="text-2xl">Tried {item.item_name} at {item.stall_name}?</h3>
+        <p className="mt-2 text-muted">Share how this stall’s version tasted. Reading reviews never needs an account.</p>
+        <button
+          type="button"
+          className="btn btn-primary mt-4"
+          onClick={() => requireAuth('review', { type: 'review', menuItemId: item.menu_item_id })}
+        >
+          <PenLine size={16} aria-hidden="true" /> Write a review
+        </button>
+      </div>
+    );
+  }
+  if (isOwnStall) {
+    return (
+      <div className="card flex gap-3 p-6">
+        <Store size={22} className="mt-1 shrink-0 text-accent" aria-hidden="true" />
+        <div>
+          <h3 className="text-xl">This is your stall</h3>
+          <p className="mt-1 text-muted">Owners can’t review their own listings, so ratings stay independent. You can manage this item in the owner area.</p>
+          <Link to="/owner" className="link mt-2 inline-block">
+            Open the owner area
           </Link>
         </div>
       </div>
@@ -181,7 +201,7 @@ function ReviewArea({ data, onChanged }: { data: ItemData; onChanged: () => void
   return (
     <div>
       {success && (
-        <div key={success} role="status" className="anim-fade-up mb-4 flex items-center gap-3 rounded-2xl bg-[#e6f2ec] p-4 font-semibold text-jade">
+        <div key={success} role="status" className="anim-fade-up mb-4 flex items-center gap-3 rounded-2xl bg-accent-soft p-4 font-semibold text-accent">
           <span className="anim-pop inline-flex">
             <CheckCircle2 size={24} aria-hidden="true" />
           </span>
@@ -190,7 +210,7 @@ function ReviewArea({ data, onChanged }: { data: ItemData; onChanged: () => void
       )}
       {myReview && !editing ? (
         <div className="card p-6">
-          <p className="text-sm font-semibold tracking-[0.12em] text-ember uppercase">Your review</p>
+          <p className="text-sm font-semibold tracking-[0.12em] text-accent uppercase">Your review</p>
           <div className="mt-2 flex items-center gap-2">
             <Stars value={myReview.rating} size={20} />
             <span className="font-semibold">{myReview.rating}/5</span>
@@ -212,7 +232,7 @@ function ReviewArea({ data, onChanged }: { data: ItemData; onChanged: () => void
           menuItemId={item.menu_item_id}
           existing={myReview}
           onSaved={saved}
-          title={myReview ? 'Edit your review' : `Rate ${item.dish_name} at ${item.stall_name}`}
+          title={myReview ? 'Edit your review' : `Rate ${item.item_name} at ${item.stall_name}`}
         />
       )}
     </div>
@@ -229,10 +249,15 @@ export default function MenuItemDetail() {
   const location = useLocation();
 
   useEffect(() => {
-    if (location.hash === '#review' && detail.data) {
-      document.getElementById('review')?.scrollIntoView({ block: 'start' });
+    if (!detail.data) return;
+    // Back from signing in to write a review: go straight to the form.
+    const resumeReview = !!user && takePendingAction('review', id);
+    if (location.hash === '#review' || resumeReview) {
+      const el = document.getElementById('review');
+      el?.scrollIntoView({ block: 'start' });
+      if (resumeReview) window.setTimeout(() => el?.querySelector<HTMLElement>('input[type="radio"]')?.focus(), 80);
     }
-  }, [location.hash, detail.data]);
+  }, [location.hash, detail.data, user, id]);
 
   if (detail.error) return <div className="container-page"><ErrorState error={detail.error} onRetry={detail.reload} /></div>;
   if (detail.loading && !detail.data) return <PageSkeleton />;
@@ -250,20 +275,18 @@ export default function MenuItemDetail() {
         items={[
           { label: item.market_name, to: `/markets/${item.market_id}` },
           { label: item.stall_name, to: `/stalls/${item.stall_id}` },
-          { label: item.dish_name },
+          { label: item.item_name },
         ]}
       />
-      <div className="grid gap-8 pt-8 lg:grid-cols-[1fr_1.15fr] lg:gap-12">
+      <div className="grid gap-8 pt-8 lg:grid-cols-[1fr_1.15fr] lg:gap-12 [&>*]:min-w-0">
         <div>
-          <div className="relative aspect-[4/3] overflow-hidden rounded-[24px] bg-ink">
-            <DishMedia dishId={item.dish_id} dishName={item.dish_name} category={item.category} priority />
-          </div>
-          <p className="mt-2 text-xs text-muted">Illustration — not a photo of this stall’s food.</p>
+          <Gallery images={data.images} name={`${item.item_name} at ${item.stall_name}`} />
+          {data.images.length > 0 && <p className="mt-2 text-xs text-muted">Photos uploaded by {item.stall_name}.</p>}
         </div>
         <div>
           <span className="chip">{categoryLabel(item.category)}</span>
           <h1 className="mt-3 text-4xl md:text-5xl" tabIndex={-1} data-page-heading>
-            {item.dish_name} <span className="text-muted">at</span> {item.stall_name}
+            {item.item_name} <span className="text-muted">at</span> {item.stall_name}
           </h1>
           <p className="mt-3 text-muted">
             <Link className="link" to={`/stalls/${item.stall_id}`}>
@@ -275,14 +298,23 @@ export default function MenuItemDetail() {
             </Link>
             {item.location_note ? ` · ${item.location_note}` : ''}
           </p>
-          <p className="tabular mt-5 font-display text-5xl">{formatNT(item.price_ntd)}</p>
+          <p className="tabular mt-5 text-5xl font-bold">{formatNT(item.price_ntd)}</p>
           <p className="text-sm text-muted">This stall’s price</p>
+          <div className="mt-5">
+            <AddToPlanButton menuItemId={item.menu_item_id} itemName={item.item_name} available={!!item.is_available} />
+          </div>
 
-          <h2 className="mt-6 font-sans text-sm font-bold tracking-[0.12em] uppercase">About the dish</h2>
+          {item.listing_description && (
+            <>
+              <h2 className="mt-7 text-sm font-bold tracking-[0.12em] uppercase">From the stall</h2>
+              <p className="mt-1">{item.listing_description}</p>
+            </>
+          )}
+          <h2 className="mt-6 text-sm font-bold tracking-[0.12em] uppercase">About the dish</h2>
           <p className="mt-1">{item.description ?? 'No description recorded.'}</p>
           <p className="mt-3 text-sm text-muted">
             Recorded ingredients:{' '}
-            {ingredients.length ? ingredients.map((i) => i.ingredient_name).join(', ') : <strong className="text-ink">Ingredients unknown</strong>}. Recipes may vary by
+            {ingredients.length ? ingredients.map((i) => i.ingredient_name).join(', ') : <strong className="text-fg">Ingredients unknown</strong>}. Recipes may vary by
             stall.
           </p>
           <Link to={`/dishes/${item.dish_id}`} className="link mt-4 inline-block">
@@ -291,7 +323,7 @@ export default function MenuItemDetail() {
         </div>
       </div>
 
-      <section className="mt-14 grid gap-8 lg:grid-cols-[1fr_1.15fr] lg:gap-12" aria-labelledby="reviews-title">
+      <section className="mt-14 grid gap-8 lg:grid-cols-[1fr_1.15fr] lg:gap-12 [&>*]:min-w-0" aria-labelledby="reviews-title">
         <div>
           <h2 id="reviews-title" className="text-3xl">
             Reviews of this stall’s version
@@ -304,8 +336,8 @@ export default function MenuItemDetail() {
               {distribution.map((d) => (
                 <li key={d.rating} className="flex items-center gap-3 text-sm">
                   <span className="tabular w-12">{d.rating} star</span>
-                  <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-paper-deep" aria-hidden="true">
-                    <span className="block h-full rounded-full bg-[#d9822b]" style={{ width: `${(d.count / maxCount) * 100}%` }} />
+                  <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-raised" aria-hidden="true">
+                    <span className="block h-full rounded-full bg-star" style={{ width: `${(d.count / maxCount) * 100}%` }} />
                   </span>
                   <span className="tabular w-8 text-right text-muted">{d.count}</span>
                 </li>
@@ -325,9 +357,9 @@ export default function MenuItemDetail() {
               Loading reviews…
             </p>
           ) : reviews.data.total === 0 ? (
-            <div className="rounded-[20px] border border-dashed border-line bg-cream/60 p-8 text-center">
-              <p className="font-display text-2xl">No reviews yet</p>
-              <p className="mt-1 text-muted">Be the first to rate {item.dish_name} at {item.stall_name}.</p>
+            <div className="rounded-[20px] border border-dashed border-line bg-raised/60 p-8 text-center">
+              <p className="text-2xl font-bold">No reviews yet</p>
+              <p className="mt-1 text-muted">Be the first to rate {item.item_name} at {item.stall_name}.</p>
             </div>
           ) : (
             <>

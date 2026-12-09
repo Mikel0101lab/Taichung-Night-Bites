@@ -13,8 +13,7 @@ import { HttpError } from './errors.js';
  * browser cannot read it. On EVERY request we load the user from the
  * database again, so a deactivated account or a changed role takes
  * effect immediately, even if the old cookie has not expired yet.
- * No extra session table is needed, so the 8 business tables stay as
- * designed.
+ * No session table is needed.
  *
  * CSRF protection (double-submit token)
  * -------------------------------------
@@ -32,10 +31,13 @@ export interface SessionUser {
   nickname: string;
   email: string;
   phone: string | null;
-  role: 'user' | 'admin';
+  role: Role;
   is_active: number;
   created_at: string;
 }
+
+/** Stored, trusted roles. A guest is simply a request without a session. */
+export type Role = 'user' | 'owner' | 'admin';
 
 declare module 'express-serve-static-core' {
   interface Request {
@@ -97,6 +99,13 @@ export const requireUser: RequestHandler = (req, _res, next) => {
 export const requireAdmin: RequestHandler = (req, _res, next) => {
   if (!req.user) return next(new HttpError(401, 'Please sign in to continue.', 'unauthenticated'));
   if (req.user.role !== 'admin') return next(new HttpError(403, 'Administrator access is required.', 'forbidden'));
+  next();
+};
+
+/** Store-owner area. The role comes from the database row, never the request. */
+export const requireOwner: RequestHandler = (req, _res, next) => {
+  if (!req.user) return next(new HttpError(401, 'Please sign in to continue.', 'unauthenticated'));
+  if (req.user.role !== 'owner') return next(new HttpError(403, 'A store-owner account is required.', 'forbidden'));
   next();
 };
 

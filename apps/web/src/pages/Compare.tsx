@@ -22,7 +22,7 @@ function Receipt({ dishId, market }: { dishId: string; market: string }) {
         <p className="font-mono text-xs tracking-[0.3em] text-muted uppercase">Price comparison</p>
         <h2 className="mt-2 text-4xl">{dish.dish_name}</h2>
         <p className="mt-1 text-sm text-muted">
-          {categoryLabel(dish.category)} · scope: <strong className="text-ink">{scope}</strong>
+          {categoryLabel(dish.category)} · scope: <strong className="text-fg">{scope}</strong>
         </p>
       </div>
       <hr className="receipt-rule my-6" />
@@ -41,9 +41,9 @@ function Receipt({ dishId, market }: { dishId: string; market: string }) {
               <dt className="text-muted">Highest stall price</dt>
               <dd className="font-semibold">{formatNT(stats.max_price)}</dd>
             </div>
-            <div className="flex justify-between border-t-2 border-ink pt-2 text-lg">
+            <div className="flex justify-between border-t-2 border-fg pt-2 text-lg">
               <dt className="font-semibold">Mean listing price</dt>
-              <dd className="font-display text-2xl">{formatNT(stats.avg_price)}</dd>
+              <dd className="text-2xl font-bold">{formatNT(stats.avg_price)}</dd>
             </div>
             <p className="pt-1 text-center text-sm text-muted">
               Mean of {plural(stats.listing_count, 'stall listing')} in {scope}. Reviews do not affect prices.
@@ -83,13 +83,13 @@ function BudgetFinder({ markets }: { markets: Market[] }) {
   return (
     <section id="budget" className="mt-20 scroll-mt-24" aria-labelledby="budget-title">
       <div className="flex items-center gap-2">
-        <Wallet className="text-ember" size={24} aria-hidden="true" />
+        <Wallet className="text-accent" size={24} aria-hidden="true" />
         <h2 id="budget-title" className="text-3xl md:text-4xl">
           Dishes within your budget
         </h2>
       </div>
       <p className="mt-2 max-w-2xl text-muted">
-        A separate view: dishes whose <strong className="text-ink">average price</strong> across stalls falls inside your range (inclusive). A dish can qualify
+        A separate view: dishes whose <strong className="text-fg">average price</strong> across stalls falls inside your range (inclusive). A dish can qualify
         even if one stall is above your budget.
       </p>
       <form onSubmit={submit} className="card mt-5 grid gap-4 p-5 sm:grid-cols-[1fr_1fr_1.4fr_auto] sm:items-end">
@@ -140,7 +140,7 @@ function BudgetFinder({ markets }: { markets: Market[] }) {
                 <li key={d.dish_id}>
                   <Link
                     to={`/dishes/${d.dish_id}${applied.market ? `?market=${applied.market}` : ''}`}
-                    className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-0.5 px-5 py-3.5 hover:bg-cream sm:grid-cols-[1fr_auto_auto]"
+                    className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-0.5 px-5 py-3.5 hover:bg-raised sm:grid-cols-[1fr_auto_auto]"
                   >
                     <span>
                       <span className="block font-semibold">{d.dish_name}</span>

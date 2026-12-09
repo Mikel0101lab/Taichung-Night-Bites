@@ -2,17 +2,20 @@
 
 A responsive, animated night-market food guide for people new to Taichung, Taiwan, covering **Tunghai**, **Fengjia**, and **Yizhong** night markets. Built as a college database final project: a React frontend on top of a real MySQL relational database with 8 business tables.
 
-- Browse dishes, compare the same dish across stalls, and check market hours and transport.
-- Sign in to rate one dish **at one specific stall** (a `Menu_Item`).
-- Admins maintain listings, moderate reviews, and manage accounts.
+- Browse dishes, compare the same dish across stalls, and see the top-rated bites in each market. Guests can browse everything.
+- Sign in to rate one dish **at one specific stall** (a `Menu_Item`) and to build a **snack plan** that keeps you inside a budget.
+- **Store owners** apply to list a stall, manage their menu by category, and upload photos once an admin approves the stall.
+- **Admins** review stall applications, maintain listings, moderate reviews, manage accounts, and issue admin invite codes.
+- Light and dark themes.
 
-> **Demonstration data.** Stall names, users, reviews, and prices are fictional. Market details are approximate and unverified. See [docs/SOURCES.md](docs/SOURCES.md).
+> **Sample data.** Stall names, users, reviews, prices and contact details are fictional. Market addresses come from official tourism listings cited in the upgrade brief; hours and transport notes are unverified. See [docs/SOURCES.md](docs/SOURCES.md).
 
 | | |
 |---|---|
 | Frontend | React 19 + TypeScript + Vite 7, Tailwind CSS 4, Motion, React Router 7 |
 | Backend | Node.js + Express 5 + TypeScript, mysql2 (parameterized SQL), zod validation |
 | Database | MySQL 8.4 (InnoDB, utf8mb4). Also tested on MariaDB 10.4 (XAMPP). |
+| Media | multer + sharp (photos re-encoded, metadata stripped), stored in `UPLOAD_DIR` |
 | Tests | Vitest + Supertest integration tests on a real MySQL test database, Playwright browser journeys |
 | Tested Node | 20.19.6 (see `.nvmrc`; Vite 7 needs Node 20.19+ or 22.12+) |
 
@@ -21,8 +24,8 @@ A responsive, animated night-market food guide for people new to Taichung, Taiwa
 ```
 apps/api      Express API (routes, auth, SQL in src/sql/queries.ts)
 apps/web      React app (pages, components, design tokens in src/styles.css)
-database      schema.sql, seed.sql, queries.sql, test-fixture.sql
-docs          DATABASE, DESIGN, QA, DEMO, SOURCES, DEPLOYMENT, PROGRESS
+database      schema.sql, migrations/, seed.sql, queries.sql, test fixtures
+docs          DATABASE, DESIGN, QA, DEMO, SOURCES, DEPLOYMENT, PROGRESS, UPGRADE_CHECKLIST
 e2e           Playwright browser tests
 ```
 
@@ -67,7 +70,9 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 npm run db:reset
 ```
 
-This drops and recreates `taichung_night_bites_dev`, loads `database/schema.sql` and `database/seed.sql`, and sets every demo account's password to `DEMO_PASSWORD` from `.env`. It refuses to run when `NODE_ENV=production` or when the database name does not end in `_dev`/`_test`. Starting the server never seeds anything.
+This drops and recreates `taichung_night_bites_dev`, loads `database/schema.sql`, applies `database/migrations/`, loads `database/seed.sql`, and sets the demo passwords from `.env`. It refuses to run when `NODE_ENV=production` or when the database name does not end in `_dev`/`_test`. Starting the server never seeds anything.
+
+Already have a database with accounts and reviews you want to keep? Run `npm run db:migrate` instead. It only applies migrations that have not run yet and keeps every row.
 
 ### 5. Start the app
 
@@ -77,15 +82,17 @@ npm run dev
 
 Open **http://localhost:5173**. The API runs on http://localhost:3001 and Vite forwards `/api` to it.
 
-### Local demo accounts
+### Local test accounts
 
-All use the password in `DEMO_PASSWORD` (default `NightBites!2026`):
+One account per role. `db:reset` sets their passwords from `DEMO_USER_PASSWORD`, `DEMO_OWNER_PASSWORD` and `DEMO_ADMIN_PASSWORD` (or `DEMO_PASSWORD` if those are empty) and writes the final list to **`.local/TEST-ACCOUNTS.md`**, which Git ignores.
 
-| Role | Email |
-|---|---|
-| Admin | `admin@nightbites.test` |
-| User | `mei@nightbites.test`, `jun@nightbites.test`, `ana@nightbites.test` (and others in `database/seed.sql`) |
-| Deactivated user (cannot sign in) | `retired@nightbites.test` |
+| Role | Email | Lands on |
+|---|---|---|
+| User | `user@taichungnightbites.test` | Home, with an empty snack plan |
+| Store owner | `owner@taichungnightbites.test` | `/owner` (one approved stall, one pending application) |
+| Admin | `admin@taichungnightbites.test` | `/admin` (can decide the pending application) |
+
+Other seeded accounts (`admin@nightbites.test`, `mei@nightbites.test`, `jun@nightbites.test`, …) use `DEMO_PASSWORD` (default `NightBites!2026`). `retired@nightbites.test` is deactivated and cannot sign in.
 
 These accounts exist only for local demos. **Never seed a public deployment with them.**
 
@@ -101,8 +108,10 @@ Browser journeys (Playwright). Seed the dev database first. To use your installe
 
 ```powershell
 npm run db:reset
-$env:E2E_CHANNEL = "chrome"; npx playwright test
+$env:E2E_CHANNEL = "chrome"; $env:E2E_BASE_URL = "http://localhost:5173"; npx playwright test --workers=1
 ```
+
+`E2E_BASE_URL` reuses the dev server you already have running; leave it out and Playwright starts `npm run dev` itself.
 
 Or install Playwright's own browser once with `npx playwright install chromium` and run `npm run test:e2e`.
 
@@ -123,5 +132,7 @@ In production one Node process serves the built React app **and** `/api` on the 
 - [docs/DESIGN.md](docs/DESIGN.md): palette, typography, components, motion rules, asset manifest
 - [docs/QA.md](docs/QA.md): what was tested, results, and known limitations
 - [docs/DEMO.md](docs/DEMO.md): a 5-minute presentation walkthrough
-- [docs/SOURCES.md](docs/SOURCES.md): verification status of market facts
+- [docs/SOURCES.md](docs/SOURCES.md): market addresses, image sources, and what is unverified
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): production settings, uploads storage, migrations
+- [docs/UPGRADE_CHECKLIST.md](docs/UPGRADE_CHECKLIST.md): R1–R10 status with evidence
 - [docs/PROGRESS.md](docs/PROGRESS.md): status and next steps for future sessions

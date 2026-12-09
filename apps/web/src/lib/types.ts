@@ -1,11 +1,14 @@
-export type Category = 'snack' | 'side dish' | 'main course';
-export const CATEGORIES: Category[] = ['snack', 'side dish', 'main course'];
+export type Category = 'snack' | 'side dish' | 'main course' | 'drink';
+export const CATEGORIES: Category[] = ['snack', 'side dish', 'main course', 'drink'];
+
+export type Role = 'user' | 'owner' | 'admin';
 
 export interface Market {
   market_id: number;
   name: string;
   district: string | null;
   address: string | null;
+  address_zh: string | null;
   latitude: number | null;
   longitude: number | null;
   description: string | null;
@@ -18,15 +21,21 @@ export interface Market {
   listing_count?: number;
 }
 
+/** A public listing card (one stall's offer of one dish). */
 export interface MenuItemPreview {
   menu_item_id: number;
   stall_id: number;
   price_ntd: number;
+  is_available: number | boolean;
+  item_name: string;
+  description: string | null;
   dish_id: number;
   dish_name: string;
   category: Category;
   avg_rating: number | null;
   review_count: number;
+  cover_key: string | null;
+  cover_alt: string | null;
 }
 
 export interface TopDish {
@@ -35,10 +44,27 @@ export interface TopDish {
   dish_id: number;
   dish_name: string;
   category: Category;
+  illustration_key: string | null;
   avg_rating: number;
   review_count: number;
   avg_price: number;
   listing_count: number;
+}
+
+/** A dish in a market's "Top-rated bites" panel. */
+export interface RatedBite {
+  dish_id: number;
+  dish_name: string;
+  category: Category;
+  illustration_key: string | null;
+  avg_rating: number | null;
+  review_count: number;
+  rating_rank?: number;
+  avg_price: number;
+  min_price: number;
+  listing_count: number;
+  photo_key: string | null;
+  photo_stall: string | null;
 }
 
 export interface ExploreDish {
@@ -46,6 +72,7 @@ export interface ExploreDish {
   dish_name: string;
   description: string | null;
   category: Category;
+  illustration_key: string | null;
   avg_price: number;
   min_price: number;
   max_price: number;
@@ -55,6 +82,8 @@ export interface ExploreDish {
   ingredient_count: number;
   has_peanut: number;
   matched_stalls: string[];
+  photo_key: string | null;
+  photo_stall: string | null;
 }
 
 export interface Ingredient {
@@ -63,16 +92,24 @@ export interface Ingredient {
   allergen_flag: number | boolean;
 }
 
+/** One stall's offer, as returned by /dishes/:id and /offers. */
 export interface Offer {
   menu_item_id: number;
   price_ntd: number;
+  is_available: number | boolean;
+  item_name: string;
+  dish_id?: number;
+  dish_name?: string;
+  category?: Category;
   stall_id: number;
   stall_name: string;
-  location_note: string | null;
+  location_note?: string | null;
   market_id: number;
   market_name: string;
   avg_rating: number | null;
   review_count: number;
+  cover_key: string | null;
+  cover_alt?: string | null;
 }
 
 export interface User {
@@ -82,7 +119,7 @@ export interface User {
   nickname: string;
   email: string;
   phone: string | null;
-  role: 'user' | 'admin';
+  role: Role;
   created_at: string;
 }
 
@@ -93,4 +130,33 @@ export interface Review {
   created_at: string;
   nickname?: string;
   is_mine?: number;
+}
+
+export interface CartLine {
+  cart_item_id: number;
+  menu_item_id: number;
+  quantity: number;
+  item_name: string;
+  category: Category;
+  stall_id: number;
+  stall_name: string;
+  market_id: number;
+  market_name: string;
+  cover_key: string | null;
+  price_ntd: number | null;
+  acknowledged_price_ntd: number;
+  available: boolean;
+  unavailable_reason: 'sold_out' | 'removed' | null;
+  price_changed: boolean;
+  line_total: number;
+}
+
+export interface CartState {
+  cart: { budget_ntd: number; version: number } | null;
+  lines: CartLine[];
+  subtotal: number;
+  remaining: number;
+  item_count: number;
+  over_budget: boolean;
+  needs_attention: boolean;
 }

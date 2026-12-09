@@ -12,6 +12,8 @@ const channel = process.env.E2E_CHANNEL;
 export default defineConfig({
   testDir: 'e2e',
   timeout: 30_000,
+  // The Vite dev server compiles each page on first visit, which can take a few seconds.
+  expect: { timeout: 10_000 },
   fullyParallel: false,
   retries: process.env.CI ? 1 : 0,
   use: { baseURL, trace: 'on-first-retry' },

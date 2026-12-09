@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { PoolConnection } from 'mysql2/promise';
+import crypto from 'node:crypto';
 import { requireAdmin } from '../auth.js';
 import { execute, select, selectOne, withTransaction } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
@@ -8,13 +9,17 @@ import {
   dishBody,
   idParam,
   ingredientBody,
+  invitationBody,
   marketBody,
   menuItemBody,
   menuItemUpdateBody,
   stallBody,
+  stallDecisionBody,
   userUpdateBody,
 } from '../validate.js';
 import { z } from 'zod';
+import { hashInviteCode } from './account.js';
+import { recordHistory } from './owner.js';
 
 /**
  * Administration API. Every route below is protected on the SERVER by
@@ -48,7 +53,9 @@ adminRouter.get('/summary', async (_req, res) => {
             (SELECT COUNT(*) FROM Review) AS reviews,
             (SELECT COUNT(*) FROM Users) AS users,
             (SELECT COUNT(*) FROM Users WHERE is_active = TRUE) AS active_users,
-            (SELECT COUNT(*) FROM Users WHERE role = 'admin' AND is_active = TRUE) AS active_admins`,
+            (SELECT COUNT(*) FROM Users WHERE role = 'admin' AND is_active = TRUE) AS active_admins,
+            (SELECT COUNT(*) FROM Users WHERE role = 'owner' AND is_active = TRUE) AS active_owners,
+            (SELECT COUNT(*) FROM Stall WHERE status = 'pending') AS pending_applications`,
   );
   const recentReviews = await select(
     `SELECT rv.review_id, rv.rating, rv.comment, rv.created_at, u.nickname, d.dish_name, s.stall_name
@@ -73,7 +80,7 @@ adminRouter.get('/markets', async (_req, res) => {
 });
 
 const MARKET_COLS = [
-  'name', 'district', 'address', 'latitude', 'longitude', 'description',
+  'name', 'district', 'address', 'address_zh', 'latitude', 'longitude', 'description',
   'open_time', 'close_time', 'open_days', 'transport_info', 'payment_info',
 ] as const;
 
@@ -121,22 +128,123 @@ adminRouter.get('/stalls', async (req, res) => {
   });
 });
 
+/** An assigned owner must be an active store-owner account. */
+async function checkOwnerAccount(ownerId: number | null) {
+  if (ownerId === null) return;
+  const u = await selectOne<{ role: string; is_active: number }>(`SELECT role, is_active FROM Users WHERE user_id = ?`, [ownerId]);
+  if (!u || u.role !== 'owner' || !u.is_active) {
+    throw new HttpError(400, 'The assigned owner must be an active store-owner account.', 'bad_owner', {
+      fields: { owner_user_id: ['Choose an active store-owner account.'] },
+    });
+  }
+}
+
+// Admin-created listings are approved immediately (the admin is the reviewer).
 adminRouter.post('/stalls', async (req, res) => {
   const b = stallBody.parse(req.body);
-  const r = await execute(`INSERT INTO Stall (market_id, stall_name, location_note) VALUES (?, ?, ?)`, [
-    b.market_id, b.stall_name, b.location_note,
-  ]);
-  res.status(201).json({ stall_id: r.insertId });
+  await checkOwnerAccount(b.owner_user_id);
+  const id = await withTransaction(async (conn) => {
+    const r = await execute(
+      `INSERT INTO Stall (market_id, stall_name, location_note, description, owner_user_id, status, decided_by, decided_at)
+       VALUES (?, ?, ?, ?, ?, 'approved', ?, UTC_TIMESTAMP())`,
+      [b.market_id, b.stall_name, b.location_note, b.description, b.owner_user_id, req.user!.user_id],
+      conn,
+    );
+    await recordHistory(conn, r.insertId, req.user!.user_id, null, 'approved', 'Created by an administrator.');
+    return r.insertId;
+  });
+  res.status(201).json({ stall_id: id });
 });
 
 adminRouter.put('/stalls/:id', async (req, res) => {
   const id = idParam.parse(req.params.id);
   const b = stallBody.parse(req.body);
-  const r = await execute(`UPDATE Stall SET market_id = ?, stall_name = ?, location_note = ? WHERE stall_id = ?`, [
-    b.market_id, b.stall_name, b.location_note, id,
-  ]);
+  await checkOwnerAccount(b.owner_user_id);
+  const r = await execute(
+    `UPDATE Stall SET market_id = ?, stall_name = ?, location_note = ?, description = ?, owner_user_id = ? WHERE stall_id = ?`,
+    [b.market_id, b.stall_name, b.location_note, b.description, b.owner_user_id, id],
+  );
   if (!r.affectedRows) throw notFound('Stall');
   res.json({ ok: true });
+});
+
+// ----------------------------------------------------- stall applications
+adminRouter.get('/applications', async (req, res) => {
+  const { status } = z
+    .object({ status: z.enum(['pending', 'approved', 'rejected', 'suspended', 'draft', 'all']).default('pending') })
+    .parse(req.query);
+  const applications = await select(
+    `SELECT s.stall_id, s.stall_name, s.status, s.submitted_at, s.decided_at, s.decision_reason,
+            m.name AS market_name, u.user_id AS owner_user_id, u.nickname AS owner_nickname, u.email AS owner_email
+     FROM Stall s
+     JOIN Market m ON m.market_id = s.market_id
+     JOIN Users u ON u.user_id = s.owner_user_id
+     ${status === 'all' ? '' : 'WHERE s.status = ?'}
+     ORDER BY (s.status = 'pending') DESC, s.submitted_at DESC, s.stall_id DESC`,
+    status === 'all' ? [] : [status],
+  );
+  res.json({ applications });
+});
+
+adminRouter.get('/applications/:id', async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  const stall = await selectOne(
+    `SELECT s.*, m.name AS market_name, u.nickname AS owner_nickname, u.email AS owner_email,
+            u.first_name AS owner_first_name, u.last_name AS owner_last_name
+     FROM Stall s JOIN Market m ON m.market_id = s.market_id
+     LEFT JOIN Users u ON u.user_id = s.owner_user_id
+     WHERE s.stall_id = ?`,
+    [id],
+  );
+  if (!stall) throw notFound('Stall');
+  const history = await select(
+    `SELECT h.history_id, h.from_status, h.to_status, h.reason, h.snapshot, h.created_at, u.nickname AS actor, u.role AS actor_role
+     FROM Stall_Status_History h JOIN Users u ON u.user_id = h.actor_user_id
+     WHERE h.stall_id = ? ORDER BY h.created_at DESC, h.history_id DESC`,
+    [id],
+  );
+  const items = await select(
+    `SELECT mi.menu_item_id, COALESCE(mi.display_name, d.dish_name) AS item_name, mi.price_ntd, mi.status, mi.is_available
+     FROM Menu_Item mi JOIN Dish d ON d.dish_id = mi.dish_id WHERE mi.stall_id = ? ORDER BY item_name`,
+    [id],
+  );
+  res.json({ stall, history, items });
+});
+
+/** Allowed admin decisions, by current status. */
+const DECISIONS = {
+  approve: { from: ['pending'], to: 'approved' },
+  reject: { from: ['pending'], to: 'rejected' },
+  suspend: { from: ['approved'], to: 'suspended' },
+  restore: { from: ['suspended'], to: 'approved' },
+} as const;
+
+adminRouter.post('/stalls/:id/decision', async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  const b = stallDecisionBody.parse(req.body);
+  const rule = DECISIONS[b.action];
+  await withTransaction(async (conn) => {
+    const stall = await selectOne<{ status: string; owner_user_id: number | null }>(
+      `SELECT status, owner_user_id FROM Stall WHERE stall_id = ? FOR UPDATE`,
+      [id],
+      conn,
+    );
+    if (!stall) throw notFound('Stall');
+    // Nobody reviews their own stall, even if an account changed role.
+    if (stall.owner_user_id === req.user!.user_id) {
+      throw new HttpError(403, 'You cannot review a stall you own.', 'own_stall');
+    }
+    if (!(rule.from as readonly string[]).includes(stall.status)) {
+      throw new HttpError(409, `This stall is ${stall.status}; it cannot be ${b.action === 'approve' ? 'approved' : b.action + 'ed'} now. Refresh the list.`, 'bad_state');
+    }
+    await execute(
+      `UPDATE Stall SET status = ?, decision_reason = ?, decided_by = ?, decided_at = UTC_TIMESTAMP() WHERE stall_id = ?`,
+      [rule.to, b.reason, req.user!.user_id, id],
+      conn,
+    );
+    await recordHistory(conn, id, req.user!.user_id, stall.status, rule.to, b.reason);
+  });
+  res.json({ ok: true, status: rule.to });
 });
 
 adminRouter.delete('/stalls/:id', async (req, res) => {
@@ -175,8 +283,8 @@ async function replaceIngredientLinks(conn: PoolConnection, dishId: number, ingr
 adminRouter.post('/dishes', async (req, res) => {
   const b = dishBody.parse(req.body);
   const dishId = await withTransaction(async (conn) => {
-    const r = await execute(`INSERT INTO Dish (dish_name, description, category) VALUES (?, ?, ?)`, [
-      b.dish_name, b.description, b.category,
+    const r = await execute(`INSERT INTO Dish (dish_name, description, category, illustration_key) VALUES (?, ?, ?, ?)`, [
+      b.dish_name, b.description, b.category, b.illustration_key,
     ], conn);
     await replaceIngredientLinks(conn, r.insertId, b.ingredient_ids);
     return r.insertId;
@@ -188,8 +296,8 @@ adminRouter.put('/dishes/:id', async (req, res) => {
   const id = idParam.parse(req.params.id);
   const b = dishBody.parse(req.body);
   await withTransaction(async (conn) => {
-    const r = await execute(`UPDATE Dish SET dish_name = ?, description = ?, category = ? WHERE dish_id = ?`, [
-      b.dish_name, b.description, b.category, id,
+    const r = await execute(`UPDATE Dish SET dish_name = ?, description = ?, category = ?, illustration_key = ? WHERE dish_id = ?`, [
+      b.dish_name, b.description, b.category, b.illustration_key, id,
     ], conn);
     if (!r.affectedRows) throw notFound('Dish');
     await replaceIngredientLinks(conn, id, b.ingredient_ids);
@@ -264,8 +372,10 @@ adminRouter.get('/menu-items', async (req, res) => {
   if (stall) { where.push('s.stall_id = ?'); params.push(stall); }
   res.json({
     menuItems: await select(
-      `SELECT mi.menu_item_id, mi.price_ntd, s.stall_id, s.stall_name, m.market_id, m.name AS market_name,
+      `SELECT mi.menu_item_id, mi.price_ntd, mi.status, mi.is_available, mi.display_name,
+              s.stall_id, s.stall_name, s.status AS stall_status, m.market_id, m.name AS market_name,
               d.dish_id, d.dish_name,
+              (SELECT COUNT(*) FROM Menu_Item_Image img WHERE img.menu_item_id = mi.menu_item_id) AS image_count,
               (SELECT COUNT(*) FROM Review rv WHERE rv.menu_item_id = mi.menu_item_id) AS review_count
        FROM Menu_Item mi
        JOIN Stall s ON s.stall_id = mi.stall_id
@@ -280,9 +390,11 @@ adminRouter.get('/menu-items', async (req, res) => {
 
 adminRouter.post('/menu-items', async (req, res) => {
   const b = menuItemBody.parse(req.body);
-  const r = await execute(`INSERT INTO Menu_Item (stall_id, dish_id, price_ntd) VALUES (?, ?, ?)`, [
-    b.stall_id, b.dish_id, b.price_ntd,
-  ]);
+  // Admin-created listings are published straight away.
+  const r = await execute(
+    `INSERT INTO Menu_Item (stall_id, dish_id, price_ntd, status, updated_at) VALUES (?, ?, ?, 'published', UTC_TIMESTAMP())`,
+    [b.stall_id, b.dish_id, b.price_ntd],
+  );
   res.status(201).json({ menu_item_id: r.insertId });
 });
 
@@ -291,7 +403,10 @@ adminRouter.post('/menu-items', async (req, res) => {
 adminRouter.put('/menu-items/:id', async (req, res) => {
   const id = idParam.parse(req.params.id);
   const b = menuItemUpdateBody.parse(req.body);
-  const r = await execute(`UPDATE Menu_Item SET price_ntd = ? WHERE menu_item_id = ?`, [b.price_ntd, id]);
+  const r = await execute(
+    `UPDATE Menu_Item SET price_ntd = ?, status = COALESCE(?, status), updated_at = UTC_TIMESTAMP() WHERE menu_item_id = ?`,
+    [b.price_ntd, b.status ?? null, id],
+  );
   if (!r.affectedRows) throw notFound('Menu item');
   res.json({ ok: true });
 });
@@ -299,9 +414,15 @@ adminRouter.put('/menu-items/:id', async (req, res) => {
 adminRouter.delete('/menu-items/:id', async (req, res) => {
   const id = idParam.parse(req.params.id);
   const reviews = await countOf(`SELECT COUNT(*) AS n FROM Review WHERE menu_item_id = ?`, id);
-  if (reviews) blocked(`This listing has ${reviews} review(s). Moderate (delete) those reviews first if the listing must go.`);
-  const r = await execute(`DELETE FROM Menu_Item WHERE menu_item_id = ?`, [id]);
-  if (!r.affectedRows) throw notFound('Menu item');
+  if (reviews) blocked(`This listing has ${reviews} review(s). Archive it instead, or moderate those reviews first.`);
+  const images = await countOf(`SELECT COUNT(*) AS n FROM Menu_Item_Image WHERE menu_item_id = ?`, id);
+  if (images) blocked(`This listing has ${images} photo(s). Archive it instead so the owner keeps their photos.`);
+  await withTransaction(async (conn) => {
+    // Plans that still hold this listing simply lose the line.
+    await execute(`DELETE FROM Budget_Cart_Item WHERE menu_item_id = ?`, [id], conn);
+    const r = await execute(`DELETE FROM Menu_Item WHERE menu_item_id = ?`, [id], conn);
+    if (!r.affectedRows) throw notFound('Menu item');
+  });
   res.json({ ok: true });
 });
 
@@ -384,5 +505,41 @@ adminRouter.patch('/users/:id', async (req, res) => {
     if (b.is_active !== undefined) { sets.push('is_active = ?'); params.push(b.is_active); }
     await execute(`UPDATE Users SET ${sets.join(', ')} WHERE user_id = ?`, [...params, id], conn);
   });
+  res.json({ ok: true });
+});
+
+// ------------------------------------------------------------ invitations
+/**
+ * Admin invitation codes. Only a SHA-256 hash is stored; the plain code is
+ * shown once, at creation. A code is single-use and expires.
+ */
+adminRouter.get('/invitations', async (_req, res) => {
+  const invitations = await select(
+    `SELECT i.invitation_id, i.email, i.created_at, i.expires_at, i.used_at,
+            (i.expires_at <= UTC_TIMESTAMP()) AS expired,
+            c.nickname AS created_by_nickname, u.nickname AS used_by_nickname
+     FROM Admin_Invitation i
+     JOIN Users c ON c.user_id = i.created_by
+     LEFT JOIN Users u ON u.user_id = i.used_by
+     ORDER BY i.created_at DESC, i.invitation_id DESC LIMIT 50`,
+  );
+  res.json({ invitations });
+});
+
+adminRouter.post('/invitations', async (req, res) => {
+  const b = invitationBody.parse(req.body);
+  const code = `TNB-${crypto.randomBytes(12).toString('base64url')}`;
+  const r = await execute(
+    `INSERT INTO Admin_Invitation (token_hash, email, created_by, created_at, expires_at)
+     VALUES (?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP() + INTERVAL ? HOUR)`,
+    [hashInviteCode(code), b.email, req.user!.user_id, b.expires_in_hours],
+  );
+  res.status(201).json({ invitation_id: r.insertId, code, expires_in_hours: b.expires_in_hours });
+});
+
+adminRouter.delete('/invitations/:id', async (req, res) => {
+  const id = idParam.parse(req.params.id);
+  const r = await execute(`DELETE FROM Admin_Invitation WHERE invitation_id = ? AND used_at IS NULL`, [id]);
+  if (!r.affectedRows) throw new HttpError(409, 'That invitation was already used or does not exist.', 'bad_state');
   res.json({ ok: true });
 });

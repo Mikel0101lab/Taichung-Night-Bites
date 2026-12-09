@@ -1,18 +1,26 @@
 import { Link, useParams } from 'react-router';
-import { ArrowRight, Bus, CreditCard, ExternalLink, Info, MapPin, Trophy } from 'lucide-react';
-import { NightStreet } from '../components/Art';
-import { Breadcrumbs, DishMedia, EmptyState, ErrorState, MarketHours, PageIntro, PageSkeleton, Reveal, Skeleton } from '../components/ui';
+import { ArrowRight, Bus, CreditCard, Info, MapPin, Navigation, Sparkles, Trophy } from 'lucide-react';
+import { ListingPhoto } from '../components/Photo';
+import { Breadcrumbs, EmptyState, ErrorState, MarketHours, PageIntro, PageSkeleton, Reveal, Skeleton } from '../components/ui';
+import { marketPhoto } from '../content/assets';
 import { noteFor } from '../content/marketNotes';
+import { directionsUrl } from '../content/site';
 import { useApi } from '../lib/useApi';
 import { categoryLabel, formatNT, formatRating, plural } from '../lib/format';
-import type { Market, MenuItemPreview, TopDish } from '../lib/types';
+import type { Market, MenuItemPreview, RatedBite, TopDish } from '../lib/types';
+
+function MarketImage({ marketId, className = '' }: { marketId: number; className?: string }) {
+  const photo = marketPhoto(marketId);
+  if (!photo) return <div className={`photo-placeholder ${className}`} />;
+  return <img src={photo.src} width={photo.width} height={photo.height} alt={photo.alt} loading="lazy" className={`h-full w-full object-cover ${className}`} />;
+}
 
 export function Markets() {
   const { data, error, loading, reload } = useApi<{ markets: Market[] }>('/markets');
   return (
     <div className="container-page">
       <PageIntro eyebrow="Markets" title="Three night markets, three moods">
-        Hours, transport, payment, and every stall we list — with the honest caveat that market details are approximate.
+        Where each market is, how to get there, and every stall we list. Hours and transport details are approximate.
       </PageIntro>
       {error ? (
         <ErrorState error={error} onRetry={reload} />
@@ -28,12 +36,12 @@ export function Markets() {
             <li key={m.market_id}>
               <Reveal delay={i * 0.05} className="h-full">
                 <article className="card card-interactive relative flex h-full flex-col overflow-hidden">
-                  <div className="card-media aspect-[16/10] overflow-hidden">
-                    <NightStreet seed={m.market_id} className="h-full w-full" />
+                  <div className="card-media aspect-[16/10] overflow-hidden bg-raised">
+                    <MarketImage marketId={m.market_id} />
                   </div>
                   <div className="flex flex-1 flex-col p-6">
                     <p className="text-sm text-muted">
-                      {noteFor(m.market_id).localName} · {m.district}
+                      <span lang="zh-Hant">{noteFor(m.market_id).localName}</span> · {m.district}
                     </p>
                     <h2 className="mt-1 text-[1.75rem]">
                       <Link to={`/markets/${m.market_id}`} className="after:absolute after:inset-0 focus-visible:outline-none">
@@ -41,10 +49,19 @@ export function Markets() {
                       </Link>
                     </h2>
                     <p className="mt-2 line-clamp-3 text-muted">{m.description}</p>
+                    {m.address && (
+                      <p className="mt-3 flex gap-1.5 text-sm text-muted">
+                        <MapPin size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          {m.address}
+                          {m.address_zh && <span lang="zh-Hant" className="block">{m.address_zh}</span>}
+                        </span>
+                      </p>
+                    )}
                     <div className="mt-4">
                       <MarketHours market={m} compact />
                     </div>
-                    <p className="mt-auto pt-5 text-sm font-semibold text-ember">
+                    <p className="mt-auto pt-5 text-sm font-semibold text-accent">
                       {plural(m.stall_count ?? 0, 'stall')} · {plural(m.listing_count ?? 0, 'menu listing')} <ArrowRight className="inline" size={15} aria-hidden="true" />
                     </p>
                   </div>
@@ -62,6 +79,8 @@ interface MarketDetailData {
   market: Market;
   stalls: { stall_id: number; stall_name: string; location_note: string | null; menu_items: MenuItemPreview[] }[];
   topDishes: TopDish[];
+  topBites: RatedBite[];
+  moreToExplore: RatedBite[];
   noPeanutDishes: { dish_id: number; dish_name: string; category: string }[];
   minReviews: number;
 }
@@ -71,24 +90,28 @@ export function MarketDetail() {
   const { data, error, loading, reload } = useApi<MarketDetailData>(`/markets/${Number(marketId) || 0}`);
   if (error) return <div className="container-page"><ErrorState error={error} onRetry={reload} /></div>;
   if (loading && !data) return <PageSkeleton />;
-  const { market, stalls, topDishes, noPeanutDishes, minReviews } = data!;
+  const { market, stalls, topDishes, topBites, moreToExplore, noPeanutDishes, minReviews } = data!;
   const note = noteFor(market.market_id);
-  const mapsQuery = encodeURIComponent(`${market.name}, Taichung`);
+  const topIds = new Set(topDishes.map((t) => t.dish_id));
 
   return (
     <>
-      <section className="relative overflow-hidden bg-ink text-paper">
-        <NightStreet seed={market.market_id} className="absolute inset-0 h-full w-full opacity-70" />
-        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/70 to-ink/30" />
+      <section className="on-night relative overflow-hidden bg-night text-on-night">
+        <div className="absolute inset-0 opacity-75">
+          <MarketImage marketId={market.market_id} />
+        </div>
+        <div className="absolute inset-0 bg-gradient-to-t from-night via-night/70 to-night/30" />
         <div className="container-page relative pb-12">
-          <div className="[&_a:hover]:text-paper [&_a]:text-paper/75 [&_nav]:text-paper/75 [&_span[aria-current]]:text-paper">
+          <div className="[&_a:hover]:text-on-night [&_a]:text-on-night/75 [&_nav]:text-on-night/75 [&_span[aria-current]]:text-on-night">
             <Breadcrumbs items={[{ label: 'Markets', to: '/markets' }, { label: market.name }]} />
           </div>
-          <p className="mt-16 text-lantern">{note.localName} · {market.district}</p>
+          <p className="mt-16 text-night-accent">
+            <span lang="zh-Hant">{note.localName}</span> · {market.district}
+          </p>
           <h1 className="mt-2 text-5xl md:text-6xl" tabIndex={-1} data-page-heading>
             {market.name}
           </h1>
-          <p className="mt-4 max-w-2xl text-lg text-paper/85">{market.description ?? 'No description recorded yet.'}</p>
+          <p className="mt-4 max-w-2xl text-lg text-on-night/85">{market.description ?? 'No description recorded yet.'}</p>
         </div>
       </section>
 
@@ -96,34 +119,56 @@ export function MarketDetail() {
         <div className="space-y-12">
           <section aria-labelledby="top-title">
             <div className="flex items-center gap-2">
-              <Trophy className="text-ember" size={22} aria-hidden="true" />
+              <Trophy className="text-accent" size={22} aria-hidden="true" />
               <h2 id="top-title" className="text-3xl">
-                Top-rated dishes in this market
+                Top-rated bites
               </h2>
             </div>
-            <p className="mt-1 text-sm text-muted">Minimum {minReviews} reviews · reviews pooled across all stalls here · ties shown together</p>
-            {topDishes.length === 0 ? (
+            <p className="mt-1 text-sm text-muted">At least {minReviews} reviews · reviews pooled across all stalls here · ties share a rank</p>
+            {topBites.length === 0 ? (
               <div className="mt-4">
                 <EmptyState title="No dish qualifies yet">A dish needs at least {minReviews} reviews in this market to be ranked.</EmptyState>
               </div>
             ) : (
-              <ul className="mt-5 grid gap-4 sm:grid-cols-2">
-                {topDishes.map((t) => (
+              <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {topBites.map((t) => (
                   <li key={t.dish_id}>
-                    <Link to={`/dishes/${t.dish_id}?market=${market.market_id}`} className="card card-interactive flex items-center gap-4 p-4">
+                    <Link to={`/dishes/${t.dish_id}?market=${market.market_id}`} className="card card-interactive flex h-full items-center gap-4 p-3">
                       <span className="card-media h-20 w-20 shrink-0 overflow-hidden rounded-xl">
-                        <DishMedia dishId={t.dish_id} dishName={t.dish_name} category={t.category} />
+                        <ListingPhoto coverKey={t.photo_key} alt={`${t.dish_name}${t.photo_stall ? ` from ${t.photo_stall}` : ''}`} compact />
                       </span>
-                      <span>
-                        <span className="block font-display text-xl">{t.dish_name}</span>
-                        <span className="tabular text-sm text-muted">
-                          <strong className="text-ink">{formatRating(t.avg_rating)} ★</strong> · {plural(t.review_count, 'review')} · avg {formatNT(t.avg_price)}
+                      <span className="min-w-0">
+                        <span className="block text-lg leading-snug font-bold">{t.dish_name}</span>
+                        <span className="tabular block text-sm text-muted">
+                          <strong className="text-fg">{formatRating(t.avg_rating)} ★</strong> · {plural(t.review_count, 'review')}
                         </span>
+                        <span className="tabular block text-sm text-muted">avg {formatNT(t.avg_price)}</span>
+                        {topIds.has(t.dish_id) && (
+                          <span className="chip chip-accent mt-1">
+                            <Trophy size={12} aria-hidden="true" /> Top dish
+                          </span>
+                        )}
                       </span>
                     </Link>
                   </li>
                 ))}
               </ul>
+            )}
+            {moreToExplore.length > 0 && (
+              <div className="mt-6">
+                <h3 className="flex items-center gap-2 text-lg font-bold">
+                  <Sparkles size={18} className="text-accent" aria-hidden="true" /> More to explore
+                </h3>
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {moreToExplore.map((d) => (
+                    <li key={d.dish_id}>
+                      <Link to={`/dishes/${d.dish_id}?market=${market.market_id}`} className="chip min-h-10 border border-line bg-surface px-4 text-[0.92rem] hover:border-fg">
+                        {d.dish_name} <span className="font-normal text-muted">· {d.review_count ? plural(d.review_count, 'review') : 'new'}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </section>
 
@@ -131,7 +176,7 @@ export function MarketDetail() {
             <h2 id="stalls-title" className="text-3xl">
               Stalls <span className="tabular text-muted">({stalls.length})</span>
             </h2>
-            <p className="mt-1 text-sm text-muted">Market hours do not guarantee each stall is open. Stall names are fictional demo data.</p>
+            <p className="mt-1 text-sm text-muted">Market hours do not guarantee each stall is open.</p>
             {stalls.length === 0 ? (
               <div className="mt-4"><EmptyState title="No stalls listed yet" /></div>
             ) : (
@@ -139,7 +184,7 @@ export function MarketDetail() {
                 {stalls.map((s) => (
                   <li key={s.stall_id} className="card flex flex-col p-5">
                     <h3 className="text-2xl">
-                      <Link to={`/stalls/${s.stall_id}`} className="hover:text-ember">
+                      <Link to={`/stalls/${s.stall_id}`} className="hover:text-accent">
                         {s.stall_name}
                       </Link>
                     </h3>
@@ -147,10 +192,13 @@ export function MarketDetail() {
                     <ul className="mt-3 divide-y divide-line text-[0.95rem]">
                       {s.menu_items.slice(0, 4).map((mi) => (
                         <li key={mi.menu_item_id} className="flex items-center justify-between gap-3 py-2">
-                          <Link to={`/menu-items/${mi.menu_item_id}`} className="hover:text-ember hover:underline">
-                            {mi.dish_name}
+                          <Link to={`/menu-items/${mi.menu_item_id}`} className="hover:text-accent hover:underline">
+                            {mi.item_name}
                           </Link>
-                          <span className="tabular font-semibold">{formatNT(mi.price_ntd)}</span>
+                          <span className="tabular font-semibold">
+                            {!mi.is_available && <span className="chip chip-warning mr-2">Sold out</span>}
+                            {formatNT(mi.price_ntd)}
+                          </span>
                         </li>
                       ))}
                       {s.menu_items.length === 0 && <li className="py-2 text-muted">No menu items yet.</li>}
@@ -178,7 +226,7 @@ export function MarketDetail() {
               <ul className="mt-4 flex flex-wrap gap-2">
                 {noPeanutDishes.map((d) => (
                   <li key={d.dish_id}>
-                    <Link to={`/dishes/${d.dish_id}?market=${market.market_id}`} className="chip min-h-10 border border-line bg-surface px-4 text-[0.92rem] hover:border-ink">
+                    <Link to={`/dishes/${d.dish_id}?market=${market.market_id}`} className="chip min-h-10 border border-line bg-surface px-4 text-[0.92rem] hover:border-fg">
                       {d.dish_name} <span className="font-normal text-muted">· {categoryLabel(d.category)}</span>
                     </Link>
                   </li>
@@ -194,40 +242,40 @@ export function MarketDetail() {
             <MarketHours market={market} />
             <dl className="space-y-4 text-[0.95rem]">
               <div className="flex gap-3">
-                <MapPin size={19} className="mt-0.5 shrink-0 text-ember" aria-hidden="true" />
+                <MapPin size={19} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
                 <div>
                   <dt className="font-semibold">Address</dt>
-                  <dd className="text-muted">{market.address ?? 'Unknown'}</dd>
+                  <dd className="text-muted">
+                    {market.address ?? 'Unknown'}
+                    {market.address_zh && <span lang="zh-Hant" className="block">{market.address_zh}</span>}
+                  </dd>
                 </div>
               </div>
               <div className="flex gap-3">
-                <Bus size={19} className="mt-0.5 shrink-0 text-ember" aria-hidden="true" />
+                <Bus size={19} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
                 <div>
                   <dt className="font-semibold">Transport</dt>
                   <dd className="text-muted">{market.transport_info ?? 'Unknown'}</dd>
                 </div>
               </div>
               <div className="flex gap-3">
-                <CreditCard size={19} className="mt-0.5 shrink-0 text-ember" aria-hidden="true" />
+                <CreditCard size={19} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
                 <div>
                   <dt className="font-semibold">Payment</dt>
                   <dd className="text-muted">{market.payment_info ?? 'Unknown'}</dd>
                 </div>
               </div>
             </dl>
-            {note.verified && market.latitude !== null && market.longitude !== null ? (
-              <a className="btn btn-primary w-full" href={`https://www.google.com/maps/dir/?api=1&destination=${market.latitude},${market.longitude}`} target="_blank" rel="noreferrer">
-                Open directions <ExternalLink size={16} aria-hidden="true" />
-              </a>
-            ) : (
-              <a className="btn btn-secondary w-full" href={`https://www.google.com/maps/search/?api=1&query=${mapsQuery}`} target="_blank" rel="noreferrer">
-                Search this market in Maps <ExternalLink size={16} aria-hidden="true" />
+            {market.address && (
+              <a className="btn btn-primary w-full" href={directionsUrl(market.address_zh || market.address)} target="_blank" rel="noopener noreferrer">
+                <Navigation size={16} aria-hidden="true" /> Directions
+                <span className="sr-only"> to {market.name} (opens Google Maps in a new tab)</span>
               </a>
             )}
             {!note.verified && (
-              <p className="flex gap-2 rounded-xl bg-cream p-3 text-sm text-muted">
+              <p className="flex gap-2 rounded-xl bg-raised p-3 text-sm text-muted">
                 <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-                Address, hours, transport, and coordinates are approximate and unverified, so we link to a map search instead of exact directions.
+                Addresses are given at street level. Hours, transport, and payment details are approximate — check a current source before you go.
               </p>
             )}
           </div>

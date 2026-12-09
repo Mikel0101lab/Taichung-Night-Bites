@@ -9,6 +9,10 @@ Files:
 - `database/queries.sql`: the three assignment queries, runnable in any MySQL client
 - `database/test-fixture.sql`: a tiny dataset with known answers, used by the automated tests
 - `apps/api/src/sql/queries.ts`: the same queries as the website runs them, with parameters
+- `database/migrations/`: additive upgrade migrations (owners, photos, budget cart, invitations, addresses); see section 7
+- `database/test-fixture-upgrade.sql`: extra known-answer data for the upgrade tests
+
+Sections 1–6 describe the original eight tables, which the upgrade keeps. Section 7 lists the upgrade's new columns and five new tables.
 
 ## 1. Seven entities, eight tables
 
@@ -207,3 +211,41 @@ This avoids the "fan-out" bug described above. Dishes with no reviews get `NULL`
 ## 6. Compatibility notes
 
 The schema and queries run on MySQL 8.4 and on MariaDB 10.4+ (XAMPP). Both enforce `CHECK` constraints and support CTEs and window functions. The collation `utf8mb4_unicode_ci` was chosen because MariaDB does not support MySQL 8's default `utf8mb4_0900_ai_ci`. Table names keep their exact casing (`Menu_Item`, `Users`, …), so the same SQL works on Linux, where MySQL table names are case-sensitive.
+
+## 7. Upgrade: owners, menu photos, budget cart, invitations
+
+Added by additive migrations in `database/migrations/` (run in order by `npm run db:migrate`, which keeps data, or by `npm run db:reset` on dev/test databases). The runner records each applied file in `schema_migrations`, so it never runs one twice.
+
+### Changed tables
+
+| Table | Change |
+|---|---|
+| `Users` | `role` is now `ENUM('user','owner','admin')` |
+| `Dish` | `category` gains `'drink'` (beverages moved there by migration `002`); `illustration_key` picks the homepage cartoon |
+| `Market` | `address_zh` (Traditional Chinese street address); corrected street-area addresses, Tunghai moved to Longjing District (migration `002`) |
+| `Stall` | `owner_user_id` → `Users`, `status ENUM('draft','pending','approved','rejected','suspended')`, `description`, public `public_phone`/`public_email`, private `applicant_name`/`applicant_phone`, `decision_reason`, `decided_by`, `decided_at`, `submitted_at` |
+| `Menu_Item` | `display_name`, `description`, `status ENUM('draft','published','archived')`, `is_available` (FALSE = sold out), `illustration_key`, `updated_at` |
+
+Existing stalls and listings were added with the old defaults (`approved`, `published`) and the default was then changed to `draft`. That way every row that existed before the upgrade stays public, and anything new starts private.
+
+### New tables
+
+| Table | Purpose | Key rules |
+|---|---|---|
+| `Stall_Status_History` | One row per lifecycle change (submit, approve, reject, suspend, restore, withdraw) | `actor_user_id`, `from_status`, `to_status`, `reason`, a JSON `snapshot` of the application; cascades with its stall |
+| `Menu_Item_Image` | Owner photos for a listing | Unique random `storage_key`; `sort_order` (first = cover); `alt_text`; `CHECK` on width, height and size; at most 8 per listing (enforced by the API) |
+| `Budget_Cart` | One snack plan per user | `UNIQUE (user_id)`; `CHECK (budget_ntd BETWEEN 1 AND 20000)`; `version` increases on every change |
+| `Budget_Cart_Item` | Lines in a plan | `UNIQUE (cart_id, menu_item_id)`; `CHECK (quantity BETWEEN 1 AND 20)`; `acknowledged_price_ntd` is the price the user last agreed to |
+| `Admin_Invitation` | Single-use admin sign-up codes | Only a SHA-256 `token_hash` is stored; optional `email`; `expires_at`; `used_at`/`used_by` |
+
+### Visibility rule
+
+A listing is public only when its stall is `approved` **and** the listing is `published`. Public pages, search, offers, price statistics, ratings, top-rated bites and media all apply this rule, so hidden rows never leak into averages. `is_available = FALSE` keeps a listing visible as "Sold out" but it cannot be added to a plan.
+
+### Budget enforcement
+
+Every cart write runs in a transaction that locks the user's `Budget_Cart` row (`SELECT … FOR UPDATE`), recomputes the subtotal from current public prices, and refuses any change that would exceed the budget. Concurrent requests therefore queue on the lock and cannot overspend. Prices always come from `Menu_Item`, never from the client. When a price changes, the line is flagged until the user accepts the new price.
+
+### Top-rated bites
+
+`GET /api/markets/:id/top-bites` pools every public review of a dish across the market's public stalls, keeps dishes with at least 3 reviews, and ranks them by average rating with `DENSE_RANK()`, so equal averages share a rank (display order then uses review count and name). Prices are averaged in a separate subquery, so reviews never multiply price rows. Dishes under the threshold are returned separately as "More to explore". Query A (`/api/top-dishes`, first place with all ties) is unchanged.

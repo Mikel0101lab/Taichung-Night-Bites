@@ -3,8 +3,6 @@ import { Link } from 'react-router';
 import * as Dialog from '@radix-ui/react-dialog';
 import { motion } from 'motion/react';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Clock, RotateCw, SearchX, Star, X } from 'lucide-react';
-import { FoodArt } from './Art';
-import { dishAsset } from '../content/assets';
 import { noteFor } from '../content/marketNotes';
 import { describeDays, hoursState } from '../lib/hours';
 import { formatRating, formatTime, plural } from '../lib/format';
@@ -56,11 +54,11 @@ export function Reveal({ children, delay = 0, className = '' }: { children: Reac
 export function LogoMark({ className = 'h-8 w-8' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="#171411" />
-      <path d="M32 9v6" stroke="#FF6B35" strokeWidth="3" strokeLinecap="round" />
-      <path d="M20 22h24a4 4 0 0 1 0 8H20a4 4 0 0 1 0-8z" fill="#FF6B35" />
-      <path d="M12 34h40c0 11-9 19-20 19S12 45 12 34z" fill="#FFF8EF" />
-      <path d="M24 40h16" stroke="#A52D0D" strokeWidth="3" strokeLinecap="round" />
+      <rect width="64" height="64" rx="14" fill="#356448" />
+      <path d="M32 9v6" stroke="#FAFAF7" strokeWidth="3" strokeLinecap="round" />
+      <path d="M20 22h24a4 4 0 0 1 0 8H20a4 4 0 0 1 0-8z" fill="#A6CFA6" />
+      <path d="M12 34h40c0 11-9 19-20 19S12 45 12 34z" fill="#FAFAF7" />
+      <path d="M24 40h16" stroke="#356448" strokeWidth="3" strokeLinecap="round" />
     </svg>
   );
 }
@@ -69,8 +67,10 @@ export function Wordmark({ light = false }: { light?: boolean }) {
   return (
     <span className="flex items-center gap-2.5">
       <LogoMark className="h-9 w-9 shrink-0" />
-      <span className={`font-display text-[1.2rem] leading-none font-semibold ${light ? 'text-paper' : 'text-ink'}`}>
-        Taichung <span className={light ? 'text-lantern' : 'text-ember'}>Night Bites</span>
+      {/* Two lines on very narrow phones so the header buttons always fit. */}
+      <span className={`text-[1.02rem] leading-[1.05] font-bold min-[420px]:text-[1.15rem] min-[420px]:leading-none ${light ? 'text-on-night' : 'text-fg'}`}>
+        <span className="block min-[420px]:inline">Taichung </span>
+        <span className={light ? 'text-night-accent' : 'text-accent'}>Night Bites</span>
       </span>
     </span>
   );
@@ -84,9 +84,9 @@ export function Stars({ value, size = 16 }: { value: number; size?: number }) {
         const fill = Math.max(0, Math.min(1, value - (i - 1)));
         return (
           <span key={i} className="relative inline-block" style={{ width: size, height: size }}>
-            <Star size={size} className="absolute inset-0 text-[#d9c9b4]" fill="currentColor" strokeWidth={0} />
+            <Star size={size} className="absolute inset-0 text-star-empty" fill="currentColor" strokeWidth={0} />
             <span className="absolute inset-0 overflow-hidden" style={{ width: `${fill * 100}%` }}>
-              <Star size={size} className="text-[#d9822b]" fill="currentColor" strokeWidth={0} />
+              <Star size={size} className="text-star" fill="currentColor" strokeWidth={0} />
             </span>
           </span>
         );
@@ -108,13 +108,13 @@ export function RatingSummary({
   light?: boolean;
 }) {
   if (!count || avg === null) {
-    return <span className={`text-sm ${light ? 'text-paper/75' : 'text-muted'}`}>No reviews yet</span>;
+    return <span className={`text-sm ${light ? 'text-on-night/75' : 'text-muted'}`}>No reviews yet</span>;
   }
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
       <Stars value={avg} />
-      <span className={`tabular font-semibold ${light ? 'text-paper' : 'text-ink'}`}>{formatRating(avg)}</span>
-      <span className={light ? 'text-paper/75' : 'text-muted'}>
+      <span className={`tabular font-semibold ${light ? 'text-on-night' : 'text-fg'}`}>{formatRating(avg)}</span>
+      <span className={light ? 'text-on-night/75' : 'text-muted'}>
         ({plural(count, 'review')}
         {scope ? ` · ${scope}` : ''})
       </span>
@@ -156,7 +156,7 @@ export function StarInput({
               {n} {n === 1 ? 'star' : 'stars'} — {labels[n]}
             </span>
             <motion.span
-              className="flex h-11 w-11 items-center justify-center rounded-lg peer-focus-visible:outline-3 peer-focus-visible:outline-ember"
+              className="flex h-11 w-11 items-center justify-center rounded-lg peer-focus-visible:outline-3 peer-focus-visible:outline-accent"
               animate={{ scale: value === n ? [1, 1.22, 1] : 1 }}
               transition={{ duration: 0.16, ease: EASE }}
               whileTap={{ scale: 0.88 }}
@@ -164,7 +164,7 @@ export function StarInput({
               <Star
                 size={30}
                 strokeWidth={1.5}
-                className={n <= shown ? 'text-[#d9822b]' : 'text-[#cdbba6]'}
+                className={n <= shown ? 'text-star' : 'text-star-empty'}
                 fill={n <= shown ? 'currentColor' : 'transparent'}
                 style={{ transition: 'color 140ms, fill 140ms' }}
               />
@@ -184,37 +184,6 @@ export function StarInput({
   );
 }
 
-/* ------------------------------------------------------------------- media */
-export function DishMedia({
-  dishId,
-  dishName,
-  category,
-  className = '',
-  priority = false,
-}: {
-  dishId: number;
-  dishName: string;
-  category: string;
-  className?: string;
-  priority?: boolean;
-}) {
-  const asset = dishAsset(dishId, dishName);
-  if (asset.photo) {
-    return (
-      <img
-        src={asset.photo}
-        alt={asset.alt}
-        width={asset.width}
-        height={asset.height}
-        loading={priority ? 'eager' : 'lazy'}
-        decoding="async"
-        className={`h-full w-full object-cover ${className}`}
-      />
-    );
-  }
-  return <FoodArt seed={dishId} category={category} className={`h-full w-full ${className}`} />;
-}
-
 /* ------------------------------------------------------------------- hours */
 export function MarketHours({
   market,
@@ -232,10 +201,10 @@ export function MarketHours({
       ? `${formatTime(market.open_time)} – ${formatTime(market.close_time)}`
       : 'Hours unknown';
   const statusText = state === 'open' ? 'Within listed hours' : state === 'closed' ? 'Outside listed hours' : 'Status unknown';
-  const dot = state === 'open' ? 'bg-jade' : state === 'closed' ? 'bg-muted' : 'bg-[#b8a58f]';
+  const dot = state === 'open' ? 'bg-accent' : state === 'closed' ? 'bg-muted' : 'bg-line-strong';
   return (
-    <div className={`text-sm ${light ? 'text-paper/85' : 'text-muted'}`}>
-      <p className={`flex items-center gap-1.5 font-medium ${light ? 'text-paper' : 'text-ink'}`}>
+    <div className={`text-sm ${light ? 'text-on-night/85' : 'text-muted'}`}>
+      <p className={`flex items-center gap-1.5 font-medium ${light ? 'text-on-night' : 'text-fg'}`}>
         <Clock size={15} aria-hidden="true" />
         <span className="tabular">{hours}</span>
         {!compact && <span className="font-normal">· {describeDays(market.open_days)}</span>}
@@ -246,7 +215,7 @@ export function MarketHours({
           {statusText} (Taipei time)
         </span>
         {!note.verified && (
-          <span className={`chip ${light ? 'bg-paper/15 text-paper' : ''}`} title="Hours have not been verified against a current source">
+          <span className={`chip ${light ? 'bg-on-night/15 text-on-night' : ''}`} title="Hours have not been verified against a current source">
             Unverified
           </span>
         )}
@@ -299,7 +268,7 @@ export function ErrorState({ error, onRetry, title = 'We could not load this' }:
   const status = (error as ApiError).status;
   return (
     <div role="alert" className="card mx-auto my-8 max-w-xl p-8 text-center">
-      <AlertTriangle className="mx-auto mb-3 text-ember" size={32} aria-hidden="true" />
+      <AlertTriangle className="mx-auto mb-3 text-accent" size={32} aria-hidden="true" />
       <h2 className="text-2xl">{status === 404 ? 'Not found' : title}</h2>
       <p className="mt-2 text-muted">{error.message}</p>
       <div className="mt-5 flex justify-center gap-3">
@@ -318,7 +287,7 @@ export function ErrorState({ error, onRetry, title = 'We could not load this' }:
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-[20px] border border-dashed border-line bg-cream/60 px-6 py-10 text-center">
+    <div className="rounded-[20px] border border-dashed border-line bg-raised/60 px-6 py-10 text-center">
       <SearchX className="mx-auto mb-3 text-muted" size={30} aria-hidden="true" />
       <h3 className="text-xl">{title}</h3>
       {children && <div className="mx-auto mt-2 max-w-md text-muted">{children}</div>}
@@ -336,7 +305,7 @@ export function StatusMessage({ kind, children }: { kind: 'success' | 'error' | 
           key={String(children)}
           role={kind === 'error' ? 'alert' : 'status'}
           className={`anim-fade-up mt-3 flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm font-medium ${
-            kind === 'success' ? 'bg-[#e6f2ec] text-jade' : 'bg-[#fdecea] text-[#9b1c1c]'
+            kind === 'success' ? 'bg-accent-soft text-accent' : 'bg-danger-soft text-danger'
           }`}
         >
           {kind === 'success' ? <CheckCircle2 size={18} aria-hidden="true" /> : <AlertTriangle size={18} aria-hidden="true" />}
@@ -392,7 +361,7 @@ export function ConfirmDialog({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="overlay fixed inset-0 z-50 bg-ink/50" />
+        <Dialog.Overlay className="overlay fixed inset-0 z-50 bg-night/60" />
         <Dialog.Content
           onCloseAutoFocus={(e) => {
             if (returnFocus.current?.isConnected) {
@@ -400,8 +369,8 @@ export function ConfirmDialog({
               returnFocus.current.focus();
             }
           }}
-          className="dialog-center on-light fixed top-1/2 left-1/2 z-50 w-[min(92vw,460px)] rounded-[20px] bg-surface p-6 shadow-2xl">
-          <Dialog.Title className="font-display text-2xl">{title}</Dialog.Title>
+          className="dialog-center fixed top-1/2 left-1/2 z-50 w-[min(92vw,460px)] rounded-[20px] border border-line bg-surface p-6 shadow-2xl">
+          <Dialog.Title className="text-2xl font-bold">{title}</Dialog.Title>
           <Dialog.Description asChild>
             <div className="mt-2 text-muted">{children}</div>
           </Dialog.Description>
@@ -411,7 +380,7 @@ export function ConfirmDialog({
               {busy ? 'Working…' : confirmLabel}
             </button>
           </div>
-          <Dialog.Close className="absolute top-3 right-3 flex h-10 w-10 items-center justify-center rounded-full hover:bg-paper-deep" aria-label="Close">
+          <Dialog.Close className="absolute top-3 right-3 flex h-10 w-10 items-center justify-center rounded-full hover:bg-raised" aria-label="Close">
             <X size={18} />
           </Dialog.Close>
         </Dialog.Content>
@@ -471,7 +440,7 @@ export function useSubmitGuard() {
 export function PageIntro({ eyebrow, title, children }: { eyebrow?: string; title: ReactNode; children?: ReactNode }) {
   return (
     <header className="pt-10 pb-6 md:pt-14">
-      {eyebrow && <p className="mb-2 text-sm font-semibold tracking-[0.14em] text-ember uppercase">{eyebrow}</p>}
+      {eyebrow && <p className="mb-2 text-sm font-semibold tracking-[0.12em] text-accent uppercase">{eyebrow}</p>}
       <h1 className="text-4xl md:text-5xl lg:text-[3.5rem]" tabIndex={-1} data-page-heading>
         {title}
       </h1>
@@ -487,11 +456,11 @@ export function Breadcrumbs({ items }: { items: { label: string; to?: string }[]
         {items.map((item, i) => (
           <li key={i} className="flex items-center gap-1.5">
             {item.to ? (
-              <Link to={item.to} className="hover:text-ink hover:underline">
+              <Link to={item.to} className="hover:text-fg hover:underline">
                 {item.label}
               </Link>
             ) : (
-              <span aria-current="page" className="font-medium text-ink">
+              <span aria-current="page" className="font-medium text-fg">
                 {item.label}
               </span>
             )}

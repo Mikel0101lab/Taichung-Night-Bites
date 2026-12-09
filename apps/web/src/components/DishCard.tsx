@@ -2,7 +2,8 @@ import { Link } from 'react-router';
 import { Store } from 'lucide-react';
 import type { ExploreDish } from '../lib/types';
 import { categoryLabel, formatNT, plural } from '../lib/format';
-import { DishMedia, RatingSummary } from './ui';
+import { ListingPhoto } from './Photo';
+import { RatingSummary } from './ui';
 
 /** One card per dish for the current market scope. */
 export function DishCard({ dish, scopeLabel, marketId }: { dish: ExploreDish; scopeLabel: string; marketId?: number }) {
@@ -10,19 +11,19 @@ export function DishCard({ dish, scopeLabel, marketId }: { dish: ExploreDish; sc
   const showRange = dish.listing_count > 1 && dish.min_price !== dish.max_price;
   return (
     <article className="card card-interactive group relative flex flex-col overflow-hidden">
-      <div className="card-media relative aspect-[4/3] overflow-hidden bg-ink">
-        <DishMedia dishId={dish.dish_id} dishName={dish.dish_name} category={dish.category} />
-        <span className="chip absolute top-3 left-3 bg-paper/95">{categoryLabel(dish.category)}</span>
+      <div className="card-media relative aspect-[4/3] overflow-hidden bg-raised">
+        <ListingPhoto coverKey={dish.photo_key} alt={`${dish.dish_name}${dish.photo_stall ? ` from ${dish.photo_stall}` : ''}`} />
+        <span className="chip absolute top-3 left-3 border border-line bg-surface/95">{categoryLabel(dish.category)}</span>
       </div>
       <div className="flex flex-1 flex-col p-5">
-        <h3 className="text-[1.45rem]">
+        <h3 className="text-[1.35rem]">
           <Link to={href} className="after:absolute after:inset-0 focus-visible:outline-none">
             {dish.dish_name}
           </Link>
         </h3>
         {dish.matched_stalls.length > 0 && (
           <p className="mt-1 text-sm text-muted">
-            Matched stall: <span className="font-semibold text-ink">{dish.matched_stalls.join(', ')}</span>
+            Matched stall: <span className="font-semibold text-fg">{dish.matched_stalls.join(', ')}</span>
           </p>
         )}
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">

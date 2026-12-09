@@ -1,12 +1,17 @@
 /**
- * Reset a DEVELOPMENT or TEST database: drop it, recreate it, load the
- * schema, then load either the demo seed (dev) or the test fixture.
+ * Reset a DEVELOPMENT or TEST database: drop it, recreate it, then
  *
- *   npm run db:reset         -> DB_NAME       + database/seed.sql
- *   npm run db:test-setup    -> TEST_DB_NAME  + database/test-fixture.sql
+ *   dev  (npm run db:reset):      schema.sql -> migrations -> seed.sql
+ *   test (npm run db:test-setup): schema.sql -> test-fixture.sql (legacy shape)
+ *                                 -> migrations -> test-fixture-upgrade.sql
+ *
+ * The test path deliberately loads legacy-shaped data BEFORE migrating, so
+ * every test run also proves the migrations keep existing records.
  *
  * Safety: refuses to run when NODE_ENV=production, and refuses database
  * names that do not end in _dev / _test unless ALLOW_DB_RESET=true.
+ * Never point this at a database that holds real accounts: use
+ * `npm run db:migrate` to upgrade those instead.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,6 +19,7 @@ import bcrypt from 'bcryptjs';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
+import { applyMigrations } from './migrations.js';
 
 // apps/api/src/scripts -> repository root
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -21,6 +27,13 @@ dotenv.config({ path: path.join(repoRoot, '.env') });
 
 const isTestTarget = process.argv.includes('--test');
 if (isTestTarget) process.env.NODE_ENV = 'test';
+
+/** The three role accounts that local testers sign in with. */
+export const ROLE_ACCOUNTS = [
+  { role: 'user', email: 'user@taichungnightbites.test', envVar: 'DEMO_USER_PASSWORD', start: 'Browse, review, and build an empty budget cart' },
+  { role: 'owner', email: 'owner@taichungnightbites.test', envVar: 'DEMO_OWNER_PASSWORD', start: 'One approved stall plus one pending application' },
+  { role: 'admin', email: 'admin@taichungnightbites.test', envVar: 'DEMO_ADMIN_PASSWORD', start: 'Can review and decide the pending application' },
+] as const;
 
 export async function resetDatabase(opts: { test: boolean; quiet?: boolean }) {
   const env = process.env;
@@ -33,34 +46,73 @@ export async function resetDatabase(opts: { test: boolean; quiet?: boolean }) {
   }
   if (!/^[A-Za-z0-9_]+$/.test(database)) throw new Error('Database name may only contain letters, numbers and _.');
 
+  const demoPassword = opts.test ? 'TestPassword123' : env.DEMO_PASSWORD;
+  if (!demoPassword || demoPassword.length < 8) throw new Error('Set DEMO_PASSWORD (8+ characters) in .env before seeding.');
+
   const conn = await mysql.createConnection({
     host: env.DB_HOST ?? '127.0.0.1',
     port: Number(env.DB_PORT ?? 3306),
     user: env.DB_USER ?? 'root',
     password: env.DB_PASSWORD ?? '',
-    multipleStatements: true, // only this admin script runs multi-statement SQL files
+    multipleStatements: true, // only these admin scripts run multi-statement SQL files
     charset: 'utf8mb4',
   });
   const log = (m: string) => !opts.quiet && console.log(m);
+  const read = (f: string) => fs.readFileSync(path.join(repoRoot, 'database', f), 'utf8');
   try {
     await conn.query(`DROP DATABASE IF EXISTS \`${database}\``);
     await conn.query(`CREATE DATABASE \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
     await conn.query(`USE \`${database}\``);
-    const read = (f: string) => fs.readFileSync(path.join(repoRoot, 'database', f), 'utf8');
     await conn.query(read('schema.sql'));
-    log(`Created schema in ${database}.`);
-    await conn.query(read(opts.test ? 'test-fixture.sql' : 'seed.sql'));
-    log(opts.test ? 'Loaded test fixture.' : 'Loaded demo seed.');
+    log(`Created base schema in ${database}.`);
 
-    const password = opts.test ? 'TestPassword123' : env.DEMO_PASSWORD;
-    if (!password || password.length < 8) throw new Error('Set DEMO_PASSWORD (8+ characters) in .env before seeding.');
-    const hash = await bcrypt.hash(password, opts.test ? 4 : 12);
-    await conn.query(`UPDATE Users SET password_hash = ?`, [hash]);
-    log('Demo account passwords set from DEMO_PASSWORD.');
+    if (opts.test) {
+      await conn.query(read('test-fixture.sql'));
+      await applyMigrations(conn, repoRoot, log);
+      await conn.query(read('test-fixture-upgrade.sql'));
+      log('Loaded test fixture.');
+    } else {
+      await applyMigrations(conn, repoRoot, log);
+      await conn.query(read('seed.sql'));
+      log('Loaded demo seed.');
+    }
+
+    const cost = opts.test ? 4 : 12;
+    await conn.query(`UPDATE Users SET password_hash = ?`, [await bcrypt.hash(demoPassword, cost)]);
+
+    if (!opts.test) {
+      const rows: string[] = [];
+      for (const acct of ROLE_ACCOUNTS) {
+        const pw = env[acct.envVar] && env[acct.envVar]!.length >= 8 ? env[acct.envVar]! : demoPassword;
+        await conn.query(`UPDATE Users SET password_hash = ? WHERE email = ?`, [await bcrypt.hash(pw, cost), acct.email]);
+        rows.push(`| ${acct.role} | ${acct.email} | ${pw} | ${acct.start} |`);
+      }
+      writeLocalCredentials(rows, demoPassword);
+      log('Passwords set. Role accounts are listed in .local/TEST-ACCOUNTS.md (ignored by Git).');
+    }
     return database;
   } finally {
     await conn.end();
   }
+}
+
+/** Plain-text LOCAL credentials, in a folder that .gitignore excludes. */
+function writeLocalCredentials(rows: string[], demoPassword: string) {
+  const dir = path.join(repoRoot, '.local');
+  fs.mkdirSync(dir, { recursive: true });
+  const text = [
+    '# Local test accounts (development database only)',
+    '',
+    'Created by `npm run db:reset`. This folder is ignored by Git. Never reuse these passwords anywhere else.',
+    '',
+    '| Role | Email | Password | Starting state |',
+    '|---|---|---|---|',
+    ...rows,
+    '',
+    `Other seeded demo accounts (for example mei@nightbites.test and admin@nightbites.test) use DEMO_PASSWORD: ${demoPassword}`,
+    '',
+  ].join('\n');
+  fs.writeFileSync(path.join(dir, 'TEST-ACCOUNTS.md'), text, 'utf8');
 }
 
 // Run directly from the command line.
