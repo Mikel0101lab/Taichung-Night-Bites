@@ -1,0 +1,453 @@
+@import 'tailwindcss';
+
+/* ------------------------------------------------------------------
+   Design tokens — "Taichung, after dark". See docs/DESIGN.md.
+   ------------------------------------------------------------------ */
+@theme {
+  --color-ink: #171411;
+  --color-ink-soft: #2a241f;
+  --color-paper: #fff8ef;
+  --color-paper-deep: #f6ebdc;
+  --color-surface: #ffffff;
+  --color-lantern: #ff6b35; /* decorative accent; on dark surfaces only for text */
+  --color-ember: #a52d0d; /* filled buttons, links on light surfaces (≈6.9:1 on white) */
+  --color-ember-dark: #851f05;
+  --color-muted: #665c54;
+  --color-line: #e8dcce;
+  --color-jade: #23644b;
+  --color-cream: #fdf1e2;
+
+  --font-display: 'Fraunces Variable', 'Noto Serif TC', 'PMingLiU', Georgia, serif;
+  --font-sans: 'DM Sans Variable', 'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', system-ui, sans-serif;
+
+  --radius-card: 20px;
+  --radius-control: 10px;
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-card: 0 1px 2px rgb(23 20 17 / 0.05), 0 8px 24px -12px rgb(23 20 17 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(23 20 17 / 0.06), 0 18px 36px -16px rgb(23 20 17 / 0.28);
+}
+
+@layer base {
+  :root {
+    --dur-press: 120ms;
+    --dur-hover: 190ms;
+    color-scheme: light;
+  }
+
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    font-size: 1.0625rem; /* 17px */
+    line-height: 1.6;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+    letter-spacing: -0.015em;
+    line-height: 1.08;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Visible keyboard focus everywhere. */
+  :focus-visible {
+    outline: 3px solid var(--color-lantern);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  .on-light :focus-visible,
+  .on-light:focus-visible {
+    outline-color: var(--color-ember);
+  }
+}
+
+@layer components {
+  .container-page {
+    width: 100%;
+    max-width: 1240px;
+    margin-inline: auto;
+    padding-inline: clamp(1rem, 4vw, 2.5rem);
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.6rem 1.15rem;
+    border-radius: var(--radius-control);
+    font-weight: 600;
+    font-size: 0.98rem;
+    line-height: 1.2;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-hover) var(--ease-out-soft),
+      color var(--dur-hover) var(--ease-out-soft),
+      border-color var(--dur-hover) var(--ease-out-soft),
+      transform var(--dur-press) var(--ease-out-soft);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  .btn-primary {
+    background: var(--color-ember);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-ember-dark);
+  }
+  .btn-secondary {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    border-color: var(--color-line);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    border-color: var(--color-ink);
+  }
+  .btn-ghost-light {
+    background: rgb(255 248 239 / 0.08);
+    color: var(--color-paper);
+    border-color: rgb(255 248 239 / 0.35);
+  }
+  .btn-ghost-light:hover {
+    background: rgb(255 248 239 / 0.16);
+    border-color: var(--color-paper);
+  }
+  .btn-danger {
+    background: #9b1c1c;
+    color: #fff;
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: #7f1515;
+  }
+  .btn-sm {
+    min-height: 36px;
+    padding: 0.35rem 0.8rem;
+    font-size: 0.9rem;
+  }
+
+  /* Form controls */
+  .field-label {
+    display: block;
+    font-weight: 600;
+    font-size: 0.92rem;
+    margin-bottom: 0.35rem;
+  }
+  .input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.55rem 0.8rem;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 1rem;
+    transition: border-color var(--dur-hover) var(--ease-out-soft), box-shadow var(--dur-hover) var(--ease-out-soft);
+  }
+  .input:hover {
+    border-color: #cdbba6;
+  }
+  .input:focus {
+    outline: none;
+    border-color: var(--color-ember);
+    box-shadow: 0 0 0 3px rgb(165 45 13 / 0.18);
+  }
+  .input[aria-invalid='true'] {
+    border-color: #b42318;
+  }
+  .field-error {
+    color: #b42318;
+    font-size: 0.88rem;
+    margin-top: 0.3rem;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+  .card-interactive {
+    transition:
+      transform var(--dur-hover) var(--ease-out-soft),
+      box-shadow var(--dur-hover) var(--ease-out-soft),
+      border-color var(--dur-hover) var(--ease-out-soft);
+  }
+  .card-interactive:hover,
+  .card-interactive:focus-within {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-lift);
+    border-color: #dccab4;
+  }
+  .card-interactive .card-media > * {
+    transition: transform 220ms var(--ease-out-soft);
+  }
+  .card-interactive:hover .card-media > * {
+    transform: scale(1.03);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.18rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    background: var(--color-paper-deep);
+    color: var(--color-ink);
+    white-space: nowrap;
+  }
+
+  .link {
+    color: var(--color-ember);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+  .link:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  /* Receipt panel (Compare page): decoration stays behind readable rows. */
+  .receipt {
+    position: relative;
+    background: #fffdf9;
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    box-shadow: var(--shadow-card);
+  }
+  .receipt::before,
+  .receipt::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 10px;
+    background: radial-gradient(circle at 6px 0, transparent 5px, #fffdf9 5.5px) repeat-x;
+    background-size: 12px 10px;
+  }
+  .receipt::before {
+    top: -9px;
+    transform: rotate(180deg);
+  }
+  .receipt::after {
+    bottom: -9px;
+  }
+  .receipt-rule {
+    border: none;
+    border-top: 2px dashed var(--color-line);
+  }
+
+  /* Skeleton loading */
+  .skeleton {
+    background: linear-gradient(90deg, #f1e6d7 0%, #f8efe3 50%, #f1e6d7 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s ease-in-out infinite;
+    border-radius: 8px;
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+
+  .skip-link {
+    position: absolute;
+    left: 1rem;
+    top: -100px;
+    z-index: 100;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    padding: 0.7rem 1rem;
+    border-radius: 10px;
+    font-weight: 700;
+  }
+  .skip-link:focus {
+    top: 1rem;
+  }
+
+  .safe-bottom {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+}
+
+/* ------------------------------------------------------------------
+   Motion system (CSS part). Entrances use time-based CSS animations so
+   content always ends fully visible, even if JavaScript animation frames
+   are delayed. Durations follow docs/DESIGN.md.
+   ------------------------------------------------------------------ */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(14px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0.55;
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.5) rotate(-15deg);
+  }
+  70% {
+    transform: scale(1.12);
+  }
+}
+@keyframes sheet-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+@keyframes sheet-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+@keyframes sheet-in-bottom {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+@keyframes sheet-out-bottom {
+  to {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 10px));
+  }
+}
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 6px));
+  }
+}
+
+@layer components {
+  .anim-page {
+    animation: page-in 200ms var(--ease-out-soft);
+  }
+  .anim-fade-up {
+    animation: fade-up 240ms var(--ease-out-soft) backwards;
+  }
+  .anim-rise {
+    animation: rise 520ms var(--ease-out-soft) backwards;
+  }
+  .anim-fade {
+    animation: fade-in 220ms var(--ease-out-soft);
+  }
+  .anim-pop {
+    animation: pop 240ms var(--ease-out-soft);
+  }
+  /* Scroll reveal: hidden state only after JS marks it; always shown by a timeout fallback. */
+  .reveal-pending {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  .reveal-shown {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 400ms var(--ease-out-soft),
+      transform 400ms var(--ease-out-soft);
+  }
+  .overlay[data-state='open'] {
+    animation: fade-in 200ms var(--ease-out-soft);
+  }
+  .overlay[data-state='closed'] {
+    animation: fade-out 160ms ease-in forwards;
+  }
+  .sheet-right[data-state='open'] {
+    animation: sheet-in-right 240ms var(--ease-out-soft);
+  }
+  .sheet-right[data-state='closed'] {
+    animation: sheet-out-right 180ms ease-in forwards;
+  }
+  .sheet-bottom[data-state='open'] {
+    animation: sheet-in-bottom 240ms var(--ease-out-soft);
+  }
+  .sheet-bottom[data-state='closed'] {
+    animation: sheet-out-bottom 180ms ease-in forwards;
+  }
+  .dialog-center {
+    transform: translate(-50%, -50%);
+  }
+  .dialog-center[data-state='open'] {
+    animation: dialog-in 220ms var(--ease-out-soft);
+  }
+  .dialog-center[data-state='closed'] {
+    animation: dialog-out 160ms ease-in forwards;
+  }
+}
+
+/* Respect "reduce motion": no shimmer, no lifts, no scaling. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+  .card-interactive:hover,
+  .card-interactive:focus-within,
+  .card-interactive:hover .card-media > *,
+  .btn:active:not(:disabled),
+  .reveal-pending {
+    transform: none !important;
+  }
+}

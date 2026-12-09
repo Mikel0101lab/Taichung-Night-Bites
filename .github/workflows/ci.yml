@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-password
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-only-password"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      # Isolated CI-only values. No production secrets are used here.
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: ci-only-password
+      DB_NAME: taichung_night_bites_dev
+      TEST_DB_NAME: taichung_night_bites_test
+      SESSION_SECRET: ci-only-session-secret-not-used-anywhere-else-0123456789
+      DEMO_PASSWORD: NightBites!2026
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit and integration tests (real MySQL)
+        run: npm test
+      - name: Production build
+        run: npm run build
+      - name: Seed development database for browser tests
+        run: npm run db:reset
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+      - name: Browser journeys
+        run: npx playwright test --project=desktop
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report

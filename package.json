@@ -1,0 +1,22 @@
+{
+  "name": "taichung-night-bites",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Taichung Night Bites — night-market food guide (database final project)",
+  "workspaces": ["apps/api", "apps/web"],
+  "engines": { "node": ">=20.19.0" },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c yellow,cyan \"npm run dev -w apps/api\" \"npm run dev -w apps/web\"",
+    "build": "npm run build -w apps/web && npm run build -w apps/api",
+    "start": "npm run start -w apps/api",
+    "typecheck": "npm run typecheck -w apps/api && npm run typecheck -w apps/web",
+    "test": "npm run test -w apps/api && npm run test -w apps/web",
+    "test:e2e": "playwright test",
+    "db:reset": "npm run db:reset -w apps/api",
+    "db:test-setup": "npm run db:test-setup -w apps/api"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "concurrently": "^9.1.0"
+  }
+}
