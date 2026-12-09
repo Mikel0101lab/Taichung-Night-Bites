@@ -1,6 +1,6 @@
 # Update 2 checklist (U2-01 … U2-09)
 
-Status on 9 December 2026. ✅ done and verified · ⚠️ done with a stated gap · ❌ not done. Test evidence is from the runs recorded in [QA.md](QA.md) ("Update 2 run"); coverage numbers are in [UPDATE_2_COVERAGE.md](UPDATE_2_COVERAGE.md). Nothing has been committed, pushed or deployed for Update 2.
+Status on 9 December 2026. ✅ done and verified · ⚠️ done with a stated gap · ❌ not done. Test evidence is from the runs recorded in [QA.md](QA.md) ("Update 2 run"); coverage numbers are in [UPDATE_2_COVERAGE.md](UPDATE_2_COVERAGE.md). Update 2 is commit `aeeaa0f` on `main`, pushed; GitHub Actions CI passed on it (MySQL 8.4). Nothing is deployed.
 
 | # | Requirement | Status |
 |---|---|---|
@@ -72,4 +72,4 @@ Status on 9 December 2026. ✅ done and verified · ⚠️ done with a stated ga
 
 ## Checks not run
 
-- No Lighthouse or axe audit; no MySQL 8.4 or CI run (nothing pushed); no slow-network simulation; no server-restart check of uploaded photos in this update.
+- No Lighthouse or axe audit; no slow-network simulation; no server-restart check of uploaded photos in this update. (CI on MySQL 8.4 did run after the push and passed.)

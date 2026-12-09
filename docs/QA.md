@@ -22,7 +22,9 @@ Same machine and database (MariaDB 10.4, XAMPP). Dev data = `seed.sql` + `demo-e
 
 **Browser checks (in-app browser):** fly-to-cart created one `aria-hidden`, `pointer-events: none` copy of the dish photo, removed it after the animation, and pulsed the basket; removing a plan row faded it out and the server and page agreed afterwards (the test plan was emptied again); a reference-photo item page showed the photo, the "Reference photo" badge, the creator/licence caption and the Commons Source link; the hero, Explore, a market page, Compare and the sign-in page were looked at in both themes.
 
-**Not done in Update 2:** reduced motion was checked through Playwright's emulation and CSS assertions, not by eye; no Lighthouse or axe audit; no slow-network simulation; not run on MySQL 8.4 or in CI (nothing pushed).
+**Not done in Update 2:** reduced motion was checked through Playwright's emulation and CSS assertions, not by eye; no Lighthouse or axe audit; no slow-network simulation; nothing deployed.
+
+**CI after the push:** GitHub Actions run #2 on commit `aeeaa0f` (workflow `ci.yml`, MySQL 8.4 service; what it runs is listed in the README) passed in 2 m 20 s. Its one annotation is GitHub's notice that `actions/checkout@v4` and `actions/setup-node@v4` target the deprecated Node 20.
 
 ## Upgrade run (earlier on 9 December 2026)
 
