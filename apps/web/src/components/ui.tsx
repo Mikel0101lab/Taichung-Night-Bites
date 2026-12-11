@@ -56,11 +56,11 @@ export function Reveal({ children, delay = 0, className = '' }: { children: Reac
 export function LogoMark({ className = 'h-8 w-8' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="#74513A" />
-      <path d="M32 9v6" stroke="#FAFAF7" strokeWidth="3" strokeLinecap="round" />
-      <path d="M20 22h24a4 4 0 0 1 0 8H20a4 4 0 0 1 0-8z" fill="#E7D5BC" />
-      <path d="M12 34h40c0 11-9 19-20 19S12 45 12 34z" fill="#FAFAF7" />
-      <path d="M24 40h16" stroke="#74513A" strokeWidth="3" strokeLinecap="round" />
+      <rect width="64" height="64" rx="18" fill="#963926" />
+      <path d="M32 9v6" stroke="#FFF8EE" strokeWidth="3" strokeLinecap="round" />
+      <path d="M20 22h24a4 4 0 0 1 0 8H20a4 4 0 0 1 0-8z" fill="#D9A04C" />
+      <path d="M12 34h40c0 11-9 19-20 19S12 45 12 34z" fill="#FFF8EE" />
+      <path d="M24 40h16" stroke="#963926" strokeWidth="3" strokeLinecap="round" />
     </svg>
   );
 }
@@ -70,7 +70,9 @@ export function Wordmark({ light = false }: { light?: boolean }) {
     <span className="flex items-center gap-2.5">
       <LogoMark className="h-9 w-9 shrink-0" />
       {/* Two lines on very narrow phones so the header buttons always fit. */}
-      <span className={`text-[1.02rem] leading-[1.05] font-bold min-[420px]:text-[1.15rem] min-[420px]:leading-none ${light ? 'text-on-night' : 'text-fg'}`}>
+      <span
+        className={`font-display text-[1.08rem] leading-[1.05] font-semibold tracking-[-0.01em] min-[420px]:text-[1.22rem] min-[420px]:leading-none ${light ? 'text-on-night' : 'text-fg'}`}
+      >
         <span className="block min-[420px]:inline">Taichung </span>
         <span className={light ? 'text-night-accent' : 'text-accent'}>Night Bites</span>
       </span>

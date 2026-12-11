@@ -33,7 +33,7 @@ function apply(theme: Theme, animate: boolean) {
   }
   root.setAttribute('data-theme', theme);
   root.style.colorScheme = theme;
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', theme === 'dark' ? '#1b1815' : '#f5efe6'));
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', theme === 'dark' ? '#1f1916' : '#f7efe3'));
 }
 
 /**

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Check, Plus, X } from 'lucide-react';
+import { Check, Minus, Plus, X } from 'lucide-react';
 import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { takePendingAction, useCart } from '../lib/cart';
@@ -122,6 +122,10 @@ export function BudgetDialog({
  * "Add to plan". Guests get the sign-in prompt (and the add resumes after
  * signing in); first-time users are asked for a budget first. The server
  * refuses anything that would go over budget and says by how much.
+ *
+ * `toggle` (Compare stall cards only, round 2 D16): an ink pill that turns
+ * into "Remove from plan" once the listing is in the plan. Everywhere else
+ * the button keeps adding portions and shows "In plan ×N".
  */
 export function AddToPlanButton({
   menuItemId,
@@ -129,12 +133,14 @@ export function AddToPlanButton({
   available,
   small = false,
   className = '',
+  toggle = false,
 }: {
   menuItemId: number;
   itemName: string;
   available: boolean;
   small?: boolean;
   className?: string;
+  toggle?: boolean;
 }) {
   const { user, ready } = useAuth();
   const cart = useCart();
@@ -164,6 +170,19 @@ export function AddToPlanButton({
     }
   };
 
+  const remove = async () => {
+    if (!line) return;
+    setBusy(true);
+    try {
+      await cart.remove(line.cart_item_id);
+      toast(`Removed ${itemName} from your plan.`);
+    } catch (err) {
+      toast((err as ApiError).message, 'error'); // the button stays as it was
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const start = () => {
     if (!requireAuth('plan', { type: 'add-to-plan', menuItemId })) return;
     if (!cart.state?.cart) setAskBudget(true);
@@ -185,12 +204,29 @@ export function AddToPlanButton({
       </span>
     );
   }
+  if (toggle && line && !justAdded) {
+    return (
+      <span className={`inline-flex items-center ${className}`}>
+        <button
+          type="button"
+          className={`btn ${small ? 'btn-sm' : ''} btn-secondary anim-fade`}
+          onClick={() => void remove()}
+          disabled={busy}
+          aria-busy={busy || undefined}
+          aria-label={`Remove ${itemName} from your snack plan`}
+        >
+          <Minus size={16} aria-hidden="true" />
+          {busy ? 'Removing…' : 'Remove from plan'}
+        </button>
+      </span>
+    );
+  }
   return (
     <span className={`inline-flex flex-wrap items-center gap-2 ${className}`}>
       <button
         type="button"
         ref={buttonRef}
-        className={`btn ${small ? 'btn-sm' : ''} ${justAdded ? 'btn-secondary' : 'btn-primary'}`}
+        className={`btn ${small ? 'btn-sm' : ''} ${justAdded ? 'btn-secondary' : toggle ? 'btn-ink' : 'btn-primary'}`}
         onClick={start}
         disabled={busy}
         aria-label={`Add ${itemName} to your snack plan`}
@@ -198,7 +234,7 @@ export function AddToPlanButton({
         {justAdded ? <Check size={16} aria-hidden="true" className="anim-pop" /> : <Plus size={16} aria-hidden="true" />}
         {busy ? 'Adding…' : justAdded ? 'Added' : 'Add to plan'}
       </button>
-      {line && (
+      {line && !toggle && (
         <Link to="/plan" className="text-sm font-semibold text-accent hover:underline">
           In plan ×{line.quantity}
         </Link>

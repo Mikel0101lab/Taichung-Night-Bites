@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.1",
     "@fontsource-variable/dm-sans": "^5.1.0",
     "@radix-ui/react-dialog": "^1.1.4",
     "lucide-react": "^0.468.0",

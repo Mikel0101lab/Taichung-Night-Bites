@@ -143,67 +143,120 @@ export interface RatedBiteRow {
   listing_count: number;
   photo_key: string | null;
   photo_stall: string | null;
+  description: string | null;
 }
 
-export function topRatedBites(marketId: number) {
-  return select<RatedBiteRow>(
+/**
+ * Story-panel fields on each ranked dish (Home Top 10, round 2 decision D22).
+ * Stalls and markets are counted like Compare (ELIGIBLE_OFFER), so "Sold by
+ * N stalls" always matches the Compare page.
+ */
+export interface StoryFields {
+  ingredients: string[];
+  stall_count: number;
+  market_names: string[];
+}
+
+/** `AND s.market_id = ?` plus its parameter when a market is given; nothing for all markets. */
+function marketScope(marketId?: number) {
+  return marketId ? { sql: 'AND s.market_id = ?', params: [marketId] } : { sql: '', params: [] as number[] };
+}
+
+/**
+ * Every qualifying dish, ranked. With a market: reviews pooled across that
+ * market's stalls (the per-market panel). Without one: pooled across every
+ * market (the home page's Top Rated Dishes). Same rules either way.
+ */
+export async function topRatedBites(marketId?: number): Promise<(RatedBiteRow & StoryFields)[]> {
+  const m = marketScope(marketId);
+  const rows = await select<RatedBiteRow & { stall_count: number | null; market_list: string | null; ingredient_list: string | null }>(
     `
     WITH pooled AS (
-      SELECT d.dish_id, d.dish_name, d.category, d.illustration_key,
+      SELECT d.dish_id, d.dish_name, d.category, d.illustration_key, d.description,
              AVG(r.rating * 1e0) AS avg_rating, COUNT(r.review_id) AS review_count
       FROM Stall s
       JOIN Menu_Item mi ON mi.stall_id    = s.stall_id
       JOIN Dish d       ON d.dish_id      = mi.dish_id
       JOIN Review r     ON r.menu_item_id = mi.menu_item_id
-      WHERE s.market_id = ? AND ${PUBLIC_LISTING}
-      GROUP BY d.dish_id, d.dish_name, d.category, d.illustration_key
+      WHERE ${PUBLIC_LISTING} ${m.sql}
+      GROUP BY d.dish_id, d.dish_name, d.category, d.illustration_key, d.description
       HAVING COUNT(r.review_id) >= ?
     ),
     prices AS (
       SELECT mi.dish_id, AVG(mi.price_ntd) AS avg_price, MIN(mi.price_ntd) AS min_price, COUNT(*) AS listing_count
       FROM Menu_Item mi JOIN Stall s ON s.stall_id = mi.stall_id
-      WHERE s.market_id = ? AND ${PUBLIC_LISTING}
+      WHERE ${PUBLIC_LISTING} ${m.sql}
       GROUP BY mi.dish_id
+    ),
+    -- "Sold by N stalls in ...": counted like Compare (available, priced listings only).
+    sellers AS (
+      SELECT per_market.dish_id, SUM(per_market.stalls) AS stall_count,
+             GROUP_CONCAT(per_market.name ORDER BY per_market.market_id SEPARATOR '|') AS market_list
+      FROM (
+        SELECT mi.dish_id, mk.market_id, mk.name, COUNT(DISTINCT s.stall_id) AS stalls
+        FROM Menu_Item mi
+        JOIN Stall s   ON s.stall_id   = mi.stall_id
+        JOIN Market mk ON mk.market_id = s.market_id
+        WHERE ${ELIGIBLE_OFFER} ${m.sql}
+        GROUP BY mi.dish_id, mk.market_id, mk.name
+      ) per_market
+      GROUP BY per_market.dish_id
+    ),
+    -- Same order as the dish page's ingredient list.
+    dish_ingredients AS (
+      SELECT di.dish_id, GROUP_CONCAT(i.ingredient_name ORDER BY i.ingredient_name SEPARATOR '|') AS ingredient_list
+      FROM Dish_Ingredient di JOIN Ingredient i ON i.ingredient_id = di.ingredient_id
+      GROUP BY di.dish_id
     )
-    SELECT p.dish_id, p.dish_name, p.category, p.illustration_key, p.avg_rating, p.review_count,
+    SELECT p.dish_id, p.dish_name, p.category, p.illustration_key, p.description, p.avg_rating, p.review_count,
            DENSE_RANK() OVER (ORDER BY p.avg_rating DESC) AS rating_rank,
            pr.avg_price, pr.min_price, pr.listing_count,
-           ph.photo_key, ph.photo_stall, ${REF_PHOTO_COLUMNS}
+           ph.photo_key, ph.photo_stall, ${REF_PHOTO_COLUMNS},
+           se.stall_count, se.market_list, ing.ingredient_list
     FROM pooled p
     JOIN prices pr ON pr.dish_id = p.dish_id
-    LEFT JOIN (${dishPhotoSubquery('AND s.market_id = ?')}) ph ON ph.dish_id = p.dish_id
+    LEFT JOIN (${dishPhotoSubquery(m.sql)}) ph ON ph.dish_id = p.dish_id
     LEFT JOIN Dish_Reference_Photo rp ON rp.dish_id = p.dish_id
+    LEFT JOIN sellers se ON se.dish_id = p.dish_id
+    LEFT JOIN dish_ingredients ing ON ing.dish_id = p.dish_id
     ORDER BY p.avg_rating DESC, p.review_count DESC, p.dish_name`,
-    [marketId, MIN_REVIEWS_FOR_RANKING, marketId, marketId],
+    [...m.params, MIN_REVIEWS_FOR_RANKING, ...m.params, ...m.params, ...m.params],
   );
+  return rows.map(({ market_list, ingredient_list, ...r }) => ({
+    ...r,
+    stall_count: Number(r.stall_count ?? 0),
+    market_names: market_list ? market_list.split('|') : [],
+    ingredients: ingredient_list ? ingredient_list.split('|').slice(0, 5) : [],
+  }));
 }
 
-/** Public dishes in a market that do NOT meet the ranking threshold yet. */
-export function moreToExplore(marketId: number, limit = 6) {
+/** Public dishes (in a market, or in any market) that do NOT meet the ranking threshold yet. */
+export function moreToExplore(marketId?: number, limit = 6) {
+  const m = marketScope(marketId);
   return select<Omit<RatedBiteRow, 'rating_rank'> & { avg_rating: number | null }>(
     `
-    SELECT d.dish_id, d.dish_name, d.category, d.illustration_key,
+    SELECT d.dish_id, d.dish_name, d.category, d.illustration_key, d.description,
            r.avg_rating, COALESCE(r.review_count, 0) AS review_count,
            p.avg_price, p.min_price, p.listing_count, ph.photo_key, ph.photo_stall, ${REF_PHOTO_COLUMNS}
     FROM Dish d
     JOIN (
       SELECT mi.dish_id, AVG(mi.price_ntd) AS avg_price, MIN(mi.price_ntd) AS min_price, COUNT(*) AS listing_count
       FROM Menu_Item mi JOIN Stall s ON s.stall_id = mi.stall_id
-      WHERE s.market_id = ? AND ${PUBLIC_LISTING}
+      WHERE ${PUBLIC_LISTING} ${m.sql}
       GROUP BY mi.dish_id
     ) p ON p.dish_id = d.dish_id
     LEFT JOIN (
       SELECT mi.dish_id, AVG(rv.rating * 1e0) AS avg_rating, COUNT(*) AS review_count
       FROM Review rv JOIN Menu_Item mi ON mi.menu_item_id = rv.menu_item_id JOIN Stall s ON s.stall_id = mi.stall_id
-      WHERE s.market_id = ? AND ${PUBLIC_LISTING}
+      WHERE ${PUBLIC_LISTING} ${m.sql}
       GROUP BY mi.dish_id
     ) r ON r.dish_id = d.dish_id
-    LEFT JOIN (${dishPhotoSubquery('AND s.market_id = ?')}) ph ON ph.dish_id = d.dish_id
+    LEFT JOIN (${dishPhotoSubquery(m.sql)}) ph ON ph.dish_id = d.dish_id
     ${REF_PHOTO_JOIN}
     WHERE COALESCE(r.review_count, 0) < ?
     ORDER BY COALESCE(r.review_count, 0) DESC, d.dish_name
     LIMIT ?`,
-    [marketId, marketId, marketId, MIN_REVIEWS_FOR_RANKING, limit],
+    [...m.params, ...m.params, ...m.params, MIN_REVIEWS_FOR_RANKING, limit],
   );
 }
 
@@ -492,15 +545,15 @@ export const MENU_ITEM_RATINGS_SUBQUERY = `
  * No review or photo joins, so nothing can multiply the counts.
  */
 export function compareDishOptions(marketId?: number) {
-  return select<{ dish_id: number; dish_name: string; category: string; stall_count: number; total_stall_count: number }>(
-    `SELECT d.dish_id, d.dish_name, d.category,
+  return select<{ dish_id: number; dish_name: string; category: string; illustration_key: string | null; stall_count: number; total_stall_count: number }>(
+    `SELECT d.dish_id, d.dish_name, d.category, d.illustration_key,
             COUNT(DISTINCT CASE WHEN ${marketId ? 's.market_id = ?' : 'TRUE'} THEN s.stall_id END) AS stall_count,
             COUNT(DISTINCT s.stall_id) AS total_stall_count
      FROM Dish d
      JOIN Menu_Item mi ON mi.dish_id  = d.dish_id
      JOIN Stall s      ON s.stall_id  = mi.stall_id
      WHERE ${ELIGIBLE_OFFER}
-     GROUP BY d.dish_id, d.dish_name, d.category
+     GROUP BY d.dish_id, d.dish_name, d.category, d.illustration_key
      ORDER BY d.dish_name`,
     marketId ? [marketId] : [],
   );

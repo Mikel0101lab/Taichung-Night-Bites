@@ -1,13 +1,16 @@
 @import 'tailwindcss';
 
 /* ------------------------------------------------------------------
-   Design tokens — warm beige and white surfaces with one brown accent (Update 2).
+   Design tokens — Night Market Editorial: cream page, white cards, espresso
+   text, one chili-red accent and an amber highlight (final redesign).
    Light and dark values live on :root / [data-theme='dark'] below;
    Tailwind utilities (bg-canvas, text-fg, border-line, bg-accent …)
    read them through @theme inline, so every component switches theme
    without per-component dark: classes. See docs/DESIGN.md.
    ------------------------------------------------------------------ */
 @theme inline {
+  --color-highlight: var(--tnb-highlight);
+  --color-plate: var(--tnb-plate);
   --color-canvas: var(--tnb-bg);
   --color-surface: var(--tnb-surface);
   --color-raised: var(--tnb-raised);
@@ -37,39 +40,54 @@
 }
 
 @theme {
-  --font-display: 'DM Sans Variable', 'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', system-ui, sans-serif;
   --font-sans: 'DM Sans Variable', 'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', system-ui, sans-serif;
 
-  --radius-card: 16px;
-  --radius-control: 10px;
+  --radius-card: 20px;
+  --radius-control: 14px;
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
   :root {
-    --tnb-bg: #f5efe6; /* page */
-    --tnb-surface: #ffffff; /* main surface */
-    --tnb-raised: #fbf8f3; /* subtle surface */
-    --tnb-text: #2b2520;
-    --tnb-text-2: #716459; /* supporting text: 5.0:1 on page, 5.7:1 on white */
-    --tnb-border: #d7cabc; /* decorative only */
-    --tnb-border-strong: #857262; /* control borders: 4.6:1 on white, 4.0:1 on page */
-    --tnb-focus: #74513a;
-    --tnb-accent: #74513a; /* main action */
-    --tnb-accent-strong: #5c3f2c;
-    --tnb-accent-soft: #e7d5bc; /* soft accent: never under supporting text */
+    --tnb-bg: #f7efe3; /* cream page */
+    --tnb-surface: #ffffff; /* cards */
+    --tnb-raised: #fbf6ee; /* subtle surface */
+    --tnb-plate: #f4e4cf; /* behind dish art */
+    --tnb-text: #2b221c; /* espresso: 13.7:1 on page */
+    --tnb-text-2: #6a5a4d; /* supporting text: 5.8:1 on page, 6.6:1 on white */
+    --tnb-border: #e3dacf; /* hairlines only */
+    --tnb-border-strong: #8f7b69; /* control borders: 3.5:1 on page, 4.0:1 on white */
+    --tnb-focus: #963926;
+    --tnb-accent: #963926; /* chili: 6.3:1 on page; white on it 7.2:1 */
+    --tnb-accent-strong: #7c2e1e;
+    --tnb-accent-soft: #f5e2d8; /* selected fill: text 12.4:1, accent 5.8:1 */
     --tnb-on-accent: #ffffff;
+    --tnb-highlight: #d9a04c; /* amber fill, always with espresso text (6.7:1) */
     --tnb-success: #2f6b45; /* semantic only, e.g. "Saved" */
     --tnb-success-soft: #e3efe6;
     --tnb-danger: #b42318;
     --tnb-danger-soft: #fdecea;
     --tnb-warning: #7a5000;
     --tnb-warning-soft: #f8ebd0;
-    --tnb-star: #a86400;
-    --tnb-star-empty: #ddd0c1;
-    --tnb-shadow: 0 1px 2px rgb(43 37 32 / 0.05), 0 8px 24px -14px rgb(43 37 32 / 0.2);
-    --tnb-shadow-lift: 0 2px 4px rgb(43 37 32 / 0.06), 0 18px 36px -18px rgb(43 37 32 / 0.3);
+    --tnb-star: #a8650e; /* 4.6:1 on white */
+    --tnb-star-empty: #e0d3c4;
+    /* Soft, diffused depth: every shadow layer stays under 8% alpha. */
+    --tnb-shadow: 0 1px 2px rgb(43 34 28 / 0.06), 0 8px 22px -12px rgb(43 34 28 / 0.07);
+    --tnb-shadow-lift: 0 2px 4px rgb(43 34 28 / 0.06), 0 18px 34px -16px rgb(43 34 28 / 0.075);
+    --tnb-edge: inset 0 0 0 0 transparent;
+    /* Component shape tokens (Price Comparison pins the previous values). */
+    --btn-radius: 999px;
+    --btn-px: 1.25rem;
+    --input-radius: 14px;
+    --input-border: var(--tnb-border-strong);
+    --input-px: 0.9rem;
+    --card-radius: 20px;
+    --card-lift: -2px;
+    /* Sticky offset below the header: two rows on phones, one from 1024px. */
+    --header-h: 120px;
+    accent-color: var(--tnb-accent);
     /* Motion tokens: mirror lib/motion.ts (DUR). */
     --dur-press: 120ms;
     --dur-hover: 180ms;
@@ -82,29 +100,38 @@
     color-scheme: light;
   }
 
+  @media (min-width: 1024px) {
+    :root {
+      --header-h: 72px;
+    }
+  }
+
   [data-theme='dark'] {
-    --tnb-bg: #1b1815;
-    --tnb-surface: #24201c;
-    --tnb-raised: #302923;
-    --tnb-text: #f6eee4;
-    --tnb-text-2: #bdb1a4;
-    --tnb-border: #544a40;
-    --tnb-border-strong: #958777; /* 4.6:1 on surface */
-    --tnb-focus: #d8bb93;
-    --tnb-accent: #d8bb93;
-    --tnb-accent-strong: #e6cfae;
-    --tnb-accent-soft: #423629;
-    --tnb-on-accent: #2a2018;
+    --tnb-bg: #1f1916;
+    --tnb-surface: #2b231f;
+    --tnb-raised: #352b26;
+    --tnb-plate: #3b2f29;
+    --tnb-text: #f7eee5; /* 15.2:1 on page */
+    --tnb-text-2: #d7c7ba; /* 10.6:1 on page */
+    --tnb-border: #3e3530;
+    --tnb-border-strong: #8c7a6e; /* 4.2:1 on page, 3.8:1 on cards */
+    --tnb-focus: #f2aa86;
+    --tnb-accent: #f2aa86; /* peach: 9.0:1 on page; dark text on it 8.6:1 */
+    --tnb-accent-strong: #f6c0a3;
+    --tnb-accent-soft: #4a3128;
+    --tnb-on-accent: #2b1a12;
+    --tnb-highlight: #d9a04c;
+    --tnb-edge: inset 0 1px 0 rgb(255 255 255 / 0.05);
     --tnb-success: #8fc79f;
     --tnb-success-soft: #1f3326;
     --tnb-danger: #f19a8f;
     --tnb-danger-soft: #3a1f1c;
     --tnb-warning: #f2c46b;
     --tnb-warning-soft: #3a2f1e;
-    --tnb-star: #e7b24a;
+    --tnb-star: #e8b45e;
     --tnb-star-empty: #4a4038;
-    --tnb-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -14px rgb(0 0 0 / 0.6);
-    --tnb-shadow-lift: 0 2px 4px rgb(0 0 0 / 0.35), 0 18px 36px -18px rgb(0 0 0 / 0.7);
+    --tnb-shadow: 0 1px 2px rgb(0 0 0 / 0.28), 0 10px 26px -16px rgb(0 0 0 / 0.5);
+    --tnb-shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 20px 38px -18px rgb(0 0 0 / 0.6);
     color-scheme: dark;
   }
 
@@ -114,6 +141,14 @@
     font-family: var(--font-sans);
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scrollbar-color: var(--tnb-border-strong) transparent;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--tnb-accent);
   }
 
   body {
@@ -127,9 +162,10 @@
   h3,
   .font-display {
     font-family: var(--font-display);
-    font-weight: 700;
-    letter-spacing: -0.022em;
+    font-weight: 600;
+    letter-spacing: -0.02em;
     line-height: 1.1;
+    text-wrap: balance;
   }
 
   .tabular {
@@ -182,26 +218,31 @@ html.theme-transition *::after {
     margin-inline: auto;
     padding-inline: clamp(1rem, 4vw, 2.5rem);
   }
+  /* Header, footer, Home and Explore Food: wider grid, same side gutters. */
+  .container-wide {
+    width: 100%;
+    max-width: 1440px;
+    margin-inline: auto;
+    padding-inline: clamp(1rem, 3.5vw, 3rem);
+  }
 
-  /* Buttons */
+  /* Buttons: soft pills with a tactile press. */
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
+    gap: 0.55rem;
     min-height: 44px;
-    padding: 0.6rem 1.15rem;
-    border-radius: var(--radius-control);
+    padding: 0.6rem var(--btn-px);
+    border-radius: var(--btn-radius);
     font-weight: 600;
     font-size: 0.98rem;
     line-height: 1.2;
     border: 1px solid transparent;
     cursor: pointer;
-    transition:
-      background-color var(--dur-hover) var(--ease-out-soft),
-      color var(--dur-hover) var(--ease-out-soft),
-      border-color var(--dur-hover) var(--ease-out-soft),
-      transform var(--dur-press) var(--ease-out-soft);
+    transition-property: background-color, color, border-color, box-shadow, transform;
+    transition-duration: var(--dur-hover), var(--dur-hover), var(--dur-hover), var(--dur-hover), 150ms;
+    transition-timing-function: var(--ease-out-soft);
     text-decoration: none;
     white-space: nowrap;
   }
@@ -212,6 +253,30 @@ html.theme-transition *::after {
     cursor: not-allowed;
     opacity: 0.55;
   }
+  .btn[aria-busy='true'] {
+    cursor: progress;
+  }
+  /* Round icon on the left of a pill (the hero and plan actions). */
+  .btn-lead {
+    padding-left: 0.32rem;
+  }
+  .btn-lead-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    border-radius: 999px;
+    background: var(--tnb-on-accent);
+    color: var(--tnb-accent);
+    transition: transform 180ms var(--ease-out-soft);
+  }
+  .btn-secondary .btn-lead-icon {
+    background: var(--tnb-accent-soft);
+  }
+  .btn:hover:not(:disabled) .btn-lead-icon {
+    transform: translateX(2px);
+  }
   .btn-primary {
     background: var(--tnb-accent);
     color: var(--tnb-on-accent);
@@ -219,13 +284,23 @@ html.theme-transition *::after {
   .btn-primary:hover:not(:disabled) {
     background: var(--tnb-accent-strong);
   }
+  /* Ink pill (round 2, D12): espresso with cream text in light mode, cream
+     with espresso text in dark mode. "Add to plan" on Compare stall cards. */
+  .btn-ink {
+    background: var(--tnb-text);
+    color: var(--tnb-surface);
+  }
+  .btn-ink:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--tnb-text) 84%, var(--tnb-surface));
+  }
   .btn-secondary {
     background: var(--tnb-surface);
     color: var(--tnb-text);
-    border-color: var(--tnb-border);
+    border-color: var(--tnb-border-strong);
   }
   .btn-secondary:hover:not(:disabled) {
     border-color: var(--tnb-text);
+    box-shadow: var(--tnb-shadow);
   }
   .btn-quiet {
     background: transparent;
@@ -251,9 +326,9 @@ html.theme-transition *::after {
     filter: brightness(0.92);
   }
   .btn-sm {
-    min-height: 36px;
-    padding: 0.35rem 0.8rem;
-    font-size: 0.9rem;
+    min-height: 40px;
+    padding: 0.4rem 0.95rem;
+    font-size: 0.92rem;
   }
   .icon-btn {
     display: inline-flex;
@@ -261,12 +336,67 @@ html.theme-transition *::after {
     justify-content: center;
     width: 44px;
     height: 44px;
-    border-radius: 12px;
+    border-radius: 999px;
     color: var(--tnb-text);
-    transition: background-color var(--dur-hover) var(--ease-out-soft);
+    transition-property: background-color, transform;
+    transition-duration: var(--dur-hover), 150ms;
+    transition-timing-function: var(--ease-out-soft);
   }
   .icon-btn:hover {
     background: var(--tnb-raised);
+  }
+  .icon-btn:active {
+    transform: scale(0.94);
+  }
+
+  /* Selectable choices: categories, markets, ingredients, sort tabs.
+     Selected = filled + a marker (tick or cross), never colour alone. */
+  .choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 44px;
+    padding: 0 1rem;
+    border-radius: 999px;
+    border: 1px solid var(--tnb-border-strong);
+    background: var(--tnb-surface);
+    color: var(--tnb-text);
+    font-weight: 600;
+    font-size: 0.95rem;
+    line-height: 1.2;
+    cursor: pointer;
+    user-select: none;
+    transition-property: background-color, color, border-color, box-shadow, transform;
+    transition-duration: 180ms, 180ms, 180ms, 180ms, 150ms;
+    transition-timing-function: var(--ease-out-soft);
+  }
+  .choice:hover {
+    border-color: var(--tnb-text);
+  }
+  .choice:active {
+    transform: scale(0.97);
+  }
+  .choice[aria-pressed='true'],
+  .choice[aria-checked='true'],
+  .choice[aria-current='page'],
+  input:checked + .choice {
+    background: var(--tnb-accent-soft);
+    border-color: var(--tnb-accent);
+    color: var(--tnb-accent);
+  }
+  input:focus-visible + .choice {
+    outline: 3px solid var(--tnb-focus);
+    outline-offset: 2px;
+  }
+  .choice-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 1.15rem;
+    height: 1.15rem;
+    border-radius: 999px;
+    background: var(--tnb-accent);
+    color: var(--tnb-on-accent);
+    animation: pop 180ms var(--ease-out-soft);
   }
 
   /* Form controls */
@@ -279,9 +409,9 @@ html.theme-transition *::after {
   .input {
     width: 100%;
     min-height: 44px;
-    padding: 0.55rem 0.8rem;
-    border-radius: var(--radius-control);
-    border: 1px solid var(--tnb-border);
+    padding: 0.55rem var(--input-px);
+    border-radius: var(--input-radius);
+    border: 1px solid var(--input-border);
     background: var(--tnb-surface);
     color: var(--tnb-text);
     font: inherit;
@@ -315,26 +445,20 @@ html.theme-transition *::after {
   .card {
     background: var(--tnb-surface);
     border: 1px solid var(--tnb-border);
-    border-radius: var(--radius-card);
-    box-shadow: var(--tnb-shadow);
+    border-radius: var(--card-radius);
+    box-shadow: var(--tnb-shadow), var(--tnb-edge);
   }
+  /* Linked cards lift 2px; the art inside stays still. */
   .card-interactive {
-    transition:
-      transform var(--dur-hover) var(--ease-out-soft),
-      box-shadow var(--dur-hover) var(--ease-out-soft),
-      border-color var(--dur-hover) var(--ease-out-soft);
+    transition-property: transform, box-shadow, border-color;
+    transition-duration: var(--dur-hover);
+    transition-timing-function: var(--ease-out-soft);
   }
   .card-interactive:hover,
   .card-interactive:focus-within {
-    transform: translateY(-3px);
-    box-shadow: var(--tnb-shadow-lift);
+    transform: translateY(var(--card-lift));
+    box-shadow: var(--tnb-shadow-lift), var(--tnb-edge);
     border-color: var(--tnb-border-strong);
-  }
-  .card-interactive .card-media > * {
-    transition: transform 220ms var(--ease-out-soft);
-  }
-  .card-interactive:hover .card-media > * {
-    transform: scale(1.03);
   }
   .card-interactive:active {
     transform: translateY(-1px) scale(0.995);
@@ -449,6 +573,691 @@ html.theme-transition *::after {
     font-size: 0.85rem;
     font-weight: 600;
     text-align: center;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Redesign components: dish posters, category icons, market cards with
+   visiting guides, ingredient pills. Shared by every Home and Explore
+   option; the look-* blocks below only change framing and type.
+   ------------------------------------------------------------------ */
+@layer components {
+  .section-title {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(1.75rem, 2.6vw, 2.5rem);
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+
+  /* Dish poster card: white frame, warm plate, art never moves on hover. */
+  .poster {
+    padding: 10px;
+    container-type: inline-size;
+  }
+  .poster-plate {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1 / 1;
+    border-radius: calc(var(--card-radius) - 8px);
+    background: var(--tnb-plate);
+    overflow: hidden;
+  }
+  .poster-plate img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .poster-plate img.dish-art-fallback {
+    width: 56%;
+    height: 56%;
+    opacity: 0.85;
+  }
+  .poster-plate:has(.dish-art-fallback) {
+    outline: 2px dashed color-mix(in srgb, var(--tnb-border-strong) 55%, transparent);
+    outline-offset: -10px;
+  }
+  .poster-badge {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    max-width: calc(100% - 16px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .poster-title {
+    margin: 12px 4px 6px;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.1rem;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .poster-title a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+  .poster-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    margin: 0 4px 2px;
+    font-size: 0.88rem;
+    color: var(--tnb-text-2);
+  }
+  /* Narrow cards stack rating and price, so every card in a row matches. */
+  @container (max-width: 199px) {
+    .poster-meta {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .poster-price {
+      margin-left: 0 !important;
+    }
+  }
+  .poster-price {
+    margin-left: auto;
+    padding: 2px 8px;
+    font-size: 0.82rem;
+    border-radius: 999px;
+    background: var(--tnb-accent-soft);
+    color: var(--tnb-accent);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* Category picker (round food icons, label underneath). */
+  .cat-option {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    min-width: 76px;
+    padding: 4px;
+    border-radius: 20px;
+    color: var(--tnb-text);
+    font-weight: 600;
+    font-size: 0.92rem;
+    text-align: center;
+    cursor: pointer;
+  }
+  .cat-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 76px;
+    height: 76px;
+    border-radius: 999px;
+    background: var(--tnb-plate);
+    transition-property: background-color, box-shadow, transform;
+    transition-duration: 180ms, 180ms, 150ms;
+    transition-timing-function: var(--ease-out-soft);
+  }
+  .cat-icon img {
+    width: 74%;
+    height: 74%;
+  }
+  .cat-option:hover .cat-icon {
+    box-shadow: inset 0 0 0 2px var(--tnb-border-strong);
+  }
+  .cat-option:active .cat-icon {
+    transform: scale(0.96);
+  }
+  .cat-option[aria-current='page'] .cat-icon,
+  input:checked + .cat-option .cat-icon {
+    background: var(--tnb-accent-soft);
+    box-shadow: inset 0 0 0 2px var(--tnb-accent);
+  }
+  .cat-option[aria-current='page'],
+  input:checked + .cat-option {
+    color: var(--tnb-accent);
+  }
+  .cat-icon .choice-mark {
+    position: absolute;
+    right: 2px;
+    top: 2px;
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+  input:focus-visible + .cat-option {
+    outline: 3px solid var(--tnb-focus);
+    outline-offset: 2px;
+  }
+
+  /* Market cards: original scene art under readable text. */
+  .market-card {
+    position: relative;
+    display: block;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: var(--card-radius);
+    background: #2b221c;
+    color: #f7eee5;
+    transition-property: transform, box-shadow;
+    transition-duration: var(--dur-hover);
+    transition-timing-function: var(--ease-out-soft);
+  }
+  .market-card .market-art {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition:
+      transform 420ms var(--ease-out-soft),
+      opacity var(--dur-reveal) var(--ease-out-soft);
+  }
+  /* Photos fade in once decoded; the espresso card colour shows until then. */
+  .market-card .market-art:not([data-loaded]) {
+    opacity: 0;
+  }
+  /* Round 2, D10: a near-solid espresso band under the text (about 90% where
+     the words sit), so names pass 4.5:1 over any neon. --shade is the height
+     of the text block: three lines on Home, one name on Explore. */
+  .market-card {
+    --shade: 7.5rem;
+  }
+  .market-card-pick {
+    --shade: 3.5rem;
+  }
+  .market-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(
+      to top,
+      rgb(31 25 22 / 0.94) 0,
+      rgb(31 25 22 / 0.9) var(--shade),
+      rgb(31 25 22 / 0.45) calc(var(--shade) + 3rem),
+      rgb(31 25 22 / 0) calc(var(--shade) + 7rem)
+    );
+  }
+  a.market-card:hover,
+  .market-card:has(.market-select:hover) {
+    transform: translateY(-4px);
+    box-shadow: 0 26px 46px -24px rgb(43 34 28 / 0.6);
+  }
+  a.market-card:hover .market-art,
+  .market-card:has(.market-select:hover) .market-art {
+    transform: scale(1.07);
+  }
+  .market-card .market-name {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.05;
+  }
+  .market-card[data-selected='true'] {
+    box-shadow:
+      0 0 0 3px var(--tnb-bg),
+      0 0 0 6px var(--tnb-accent);
+  }
+  .market-select {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    cursor: pointer;
+  }
+  .market-guide-btn {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px; /* round 2, D15: 44px target */
+    padding: 0 14px;
+    border-radius: 999px;
+    /* Near-solid so the label stays readable over any market art. */
+    background: rgb(31 25 22 / 0.88);
+    border: 1px solid rgb(247 238 229 / 0.35);
+    color: #f7eee5;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: background-color 180ms var(--ease-out-soft);
+  }
+  .market-guide-btn:hover,
+  .market-guide-btn[aria-expanded='true'] {
+    background: rgb(31 25 22 / 0.97);
+    border-color: rgb(247 238 229 / 0.7);
+  }
+  .market-guide {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 8px);
+    z-index: 35;
+    width: max(100%, min(360px, 88vw));
+    padding: 16px 18px;
+    border: 1px solid var(--tnb-border);
+    border-radius: 18px;
+    background: var(--tnb-surface);
+    color: var(--tnb-text);
+    box-shadow: var(--tnb-shadow-lift), var(--tnb-edge);
+    animation: guide-in 220ms var(--ease-out-soft);
+  }
+  /* Invisible bridge over the 8px gap so the pointer can move into the guide. */
+  .market-guide::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -10px;
+    height: 10px;
+  }
+  .market-slot:last-child .market-guide {
+    left: auto;
+    right: 0;
+  }
+
+  /* Ingredient pills ("Leave out"), styled after the AVOID reference. */
+  .rail {
+    border: 1px solid var(--tnb-border);
+    border-radius: var(--card-radius);
+    background: var(--tnb-surface);
+    box-shadow: var(--tnb-shadow), var(--tnb-edge);
+  }
+  .ing-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 4px 11px 4px 4px;
+    border-radius: 999px;
+    border: 1px solid var(--tnb-border-strong);
+    background: var(--tnb-surface);
+    color: var(--tnb-text);
+    font-weight: 600;
+    font-size: 0.86rem;
+    line-height: 1.15;
+    text-align: left;
+    cursor: pointer;
+    transition-property: background-color, color, border-color, transform;
+    transition-duration: 180ms, 180ms, 180ms, 150ms;
+    transition-timing-function: var(--ease-out-soft);
+  }
+  .ing-pill:hover {
+    border-color: var(--tnb-text);
+  }
+  .ing-pill:active {
+    transform: scale(0.97);
+  }
+  .ing-pill .ing-icon {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    flex: none;
+    border-radius: 999px;
+    background: var(--tnb-plate);
+  }
+  .ing-pill .ing-icon img {
+    width: 24px;
+    height: 24px;
+  }
+  .ing-pill[aria-pressed='true'] {
+    background: var(--tnb-accent-soft);
+    border-color: var(--tnb-accent);
+    color: var(--tnb-accent);
+  }
+  .ing-pill[aria-pressed='true'] .ing-icon {
+    background: var(--tnb-accent);
+  }
+  .ing-pill[aria-pressed='true'] .ing-icon img {
+    display: none;
+  }
+}
+
+@keyframes guide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* ------------------------------------------------------------------
+   Round 2: photo hero, Top 10 story panel (docs/DESIGN.md).
+   ------------------------------------------------------------------ */
+@layer components {
+  /* Home hero: the real fried chicken over a blurred Fengjia photo. Light
+     and vignette are baked into the two photos (D11); one contact shadow. */
+  .hero-band {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: #1f1916;
+    color: var(--color-on-night);
+  }
+  .hero-bg {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .hero-band::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(180deg, rgb(23 17 13 / 0.15) 0%, rgb(23 17 13 / 0.35) 30%, rgb(23 17 13 / 0.92) 46%, rgb(23 17 13 / 0.95) 100%);
+  }
+  .hero-grid {
+    display: grid;
+    align-items: center;
+  }
+  .hero-copy {
+    max-width: 640px;
+    padding-block: 0.4rem 2.5rem;
+  }
+  .hero-title {
+    font-size: clamp(2.6rem, 5vw, 4.6rem);
+    line-height: 0.98;
+    letter-spacing: -0.026em;
+    color: #fbf4ea;
+    text-wrap: balance;
+  }
+  .hero-lede {
+    margin-top: 1.35rem;
+    max-width: 34rem;
+    font-size: clamp(1.06rem, 1.4vw, 1.22rem);
+    line-height: 1.5;
+    color: rgb(248 241 231 / 0.84);
+  }
+  .hero-band form[role='search'] {
+    border-color: transparent;
+    box-shadow: 0 24px 50px -24px rgb(0 0 0 / 0.7);
+  }
+  .btn-on-night .btn-lead-icon {
+    background: rgb(243 244 238 / 0.16);
+    color: var(--color-on-night);
+  }
+  /* Phones: the chicken comes first and fades into the band. */
+  .hero-art {
+    position: relative;
+    order: -1;
+    height: 300px;
+    display: grid;
+    place-items: end center;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent);
+    mask-image: linear-gradient(180deg, #000 72%, transparent);
+  }
+  .hero-float {
+    rotate: -5deg;
+    animation: hero-float 6s ease-in-out 700ms infinite;
+  }
+  .hero-chicken {
+    height: 330px;
+    width: auto;
+    max-width: none;
+    margin-bottom: -40px;
+    opacity: 0;
+    transition: opacity var(--dur-reveal) var(--ease-out-soft);
+    filter: drop-shadow(0 28px 34px rgb(0 0 0 / 0.5));
+  }
+  .hero-chicken[data-ready='true'] {
+    opacity: 1;
+  }
+  .hero-sticker {
+    position: absolute;
+    z-index: 2;
+    padding: 0.38rem 0.82rem;
+    border-radius: 999px;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 0.95rem;
+    box-shadow: 0 10px 22px -10px rgb(0 0 0 / 0.6);
+  }
+  .hero-sticker-crispy {
+    top: 14%;
+    left: 7%;
+    rotate: -9deg;
+    background: #963926;
+    color: #fff;
+  }
+  .hero-sticker-pepper {
+    top: 52%;
+    right: 6%;
+    rotate: 7deg;
+    background: #d9a04c;
+    color: #2b221c;
+  }
+  @media (min-width: 768px) {
+    .hero-band::before {
+      background:
+        linear-gradient(90deg, rgb(23 17 13 / 0.92) 0%, rgb(23 17 13 / 0.78) 34%, rgb(23 17 13 / 0.2) 62%, rgb(23 17 13 / 0.32) 100%),
+        linear-gradient(0deg, rgb(23 17 13 / 0.6), transparent 34%);
+    }
+    .hero-grid {
+      grid-template-columns: 1.04fr 0.96fr;
+      min-height: 660px;
+    }
+    .hero-copy {
+      padding-block: 4.75rem 5.25rem;
+    }
+    .hero-art {
+      order: 0;
+      align-self: stretch;
+      height: auto;
+      overflow: visible;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+    .hero-chicken {
+      height: clamp(420px, 44vw, 640px);
+      margin-bottom: -60px;
+    }
+    .hero-sticker {
+      padding: 0.5rem 1.05rem;
+      font-size: 1.15rem;
+    }
+    .hero-sticker-crispy {
+      top: 17%;
+      left: 6%;
+    }
+    .hero-sticker-pepper {
+      top: 56%;
+      right: 3%;
+    }
+  }
+
+  /* Top 10 story (D15, D18, D23). Phones, tablets and touch: an "About this
+     dish" button opens the story inside the card. */
+  .story-item {
+    position: relative;
+    container: story / inline-size;
+  }
+  .story-toggle {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    border: 1px solid var(--tnb-border);
+    background: rgb(255 255 255 / 0.92);
+    color: #2b221c;
+    cursor: pointer;
+    transition-property: background-color, color, transform;
+    transition-duration: var(--dur-hover), var(--dur-hover), var(--dur-press);
+  }
+  .story-toggle:active {
+    transform: scale(0.94);
+  }
+  .story-toggle[aria-expanded='true'] {
+    background: var(--tnb-accent);
+    border-color: var(--tnb-accent);
+    color: var(--tnb-on-accent);
+  }
+  .story-inline {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    gap: 6px;
+    margin: 0 4px 10px;
+    padding: 10px 11px;
+    border-radius: calc(var(--card-radius) - 8px);
+    background: var(--tnb-raised);
+    font-size: 0.84rem;
+    line-height: 1.45;
+    color: var(--tnb-text-2);
+    animation: fade-up var(--dur-feedback) var(--ease-out-soft);
+  }
+  .story-inline-title {
+    font-weight: 600;
+    color: var(--tnb-text);
+  }
+  .story-inline-where {
+    font-weight: 600;
+    color: var(--tnb-text);
+  }
+  .story-link {
+    justify-self: start;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--tnb-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .story-panel {
+    display: none;
+  }
+  /* From 1024px with a mouse (five columns): the card scales and the panel
+     slides out beside it, after a 120ms intent delay on hover (none on focus).
+     It starts at the card's top and stays above the neighbour's name. */
+  @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+    .story-toggle,
+    .story-inline {
+      display: none;
+    }
+    .story-panel {
+      position: absolute;
+      top: 0;
+      left: calc(100% + 10px);
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 272px;
+      max-height: calc(100cqw - 4px);
+      overflow: hidden;
+      padding: 14px 16px;
+      border: 1px solid var(--tnb-border);
+      border-radius: var(--card-radius);
+      background: var(--tnb-surface);
+      box-shadow: var(--tnb-shadow-lift), var(--tnb-edge);
+      visibility: hidden;
+      opacity: 0;
+      translate: -6px 0;
+      transition:
+        opacity var(--dur-feedback) var(--ease-out-soft),
+        translate var(--dur-feedback) var(--ease-out-soft),
+        visibility 0s linear var(--dur-feedback);
+    }
+    .story-item[data-flip] .story-panel {
+      left: auto;
+      right: calc(100% + 10px);
+      translate: 6px 0;
+    }
+    .story-item:is(:hover, :focus-within):not([data-dismissed]) {
+      z-index: 2;
+    }
+    .story-item:is(:hover, :focus-within):not([data-dismissed]) .story-panel {
+      visibility: visible;
+      opacity: 1;
+      translate: 0 0;
+      transition-delay: 120ms;
+    }
+    .story-item:focus-within:not([data-dismissed]) .story-panel {
+      transition-delay: 0s;
+    }
+    .story-item:has(.reveal-pending) .story-panel {
+      display: none;
+    }
+    .story-item:is(:hover, :focus-within):not([data-dismissed]) .poster {
+      transform: scale(1.04);
+      border-color: var(--tnb-border-strong);
+      box-shadow: 0 26px 50px -22px rgb(43 34 28 / 0.42);
+    }
+  }
+  .story-panel-body {
+    display: grid;
+    gap: 8px;
+    min-height: 0;
+  }
+  .story-name {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.12rem;
+    line-height: 1.15;
+    color: var(--tnb-text);
+  }
+  .story-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: var(--tnb-text-2);
+  }
+  .story-chips {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow: hidden;
+  }
+  .story-chips span {
+    flex: none;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--tnb-border);
+    background: var(--tnb-raised);
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--tnb-text);
+  }
+  .story-where {
+    padding-top: 8px;
+    border-top: 1px solid var(--tnb-border);
+    font-size: 0.84rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--tnb-text);
+  }
+  .story-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+  }
+  /* Narrow five-column cards (about 1024-1300px): the panel keeps the
+     description and the links so it ends above the neighbour's name. */
+  @container story (max-width: 239px) {
+    .story-chips,
+    .story-where {
+      display: none;
+    }
+  }
+}
+
+@keyframes hero-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(1deg);
   }
 }
 
@@ -628,7 +1437,7 @@ html.theme-transition *::after {
   /* Scroll reveal: hidden state only after JS marks it; always shown by a timeout fallback. */
   .reveal-pending {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(12px);
   }
   .reveal-shown {
     opacity: 1;
@@ -697,10 +1506,702 @@ html.theme-transition *::after {
   .card-interactive:hover,
   .card-interactive:focus-within,
   .card-interactive:active,
-  .card-interactive:hover .card-media > *,
   .btn:active:not(:disabled),
+  .btn:hover .btn-lead-icon,
+  .icon-btn:active,
+  .choice:active,
   .reveal-pending {
     transform: none !important;
   }
+  .choice-mark {
+    animation: none !important;
+  }
+  .market-guide {
+    animation-name: fade-in !important;
+  }
+  a.market-card:hover,
+  .market-card:has(.market-select:hover),
+  a.market-card:hover .market-art,
+  .market-card:has(.market-select:hover) .market-art,
+  .cat-option:active .cat-icon,
+  .ing-pill:active {
+    transform: none !important;
+  }
+  /* Round 2: no float, no card scaling, no sliding panel; fades stay. */
+  .hero-float {
+    animation: none !important;
+  }
+  .story-item .poster,
+  .story-panel,
+  .story-toggle:active {
+    transform: none !important;
+    translate: none !important;
+  }
+  .story-inline {
+    animation-name: fade-in !important;
+  }
 }
 
+/* ------------------------------------------------------------------
+   Round 2: Price Comparison (docs/DESIGN.md). Every box uses the shape
+   tokens: --card-radius outside, concentric inner radii inside (D13).
+   ------------------------------------------------------------------ */
+@layer components {
+  .cmp-filters {
+    display: grid;
+    gap: 16px;
+  }
+  .cmp-filter {
+    padding: 14px 16px 16px;
+    border: 1px solid var(--tnb-border);
+    border-radius: var(--card-radius);
+    background: var(--tnb-surface);
+    box-shadow: var(--tnb-shadow), var(--tnb-edge);
+  }
+
+  /* Dish and Market boxes (components/compare/Dropdown.tsx). */
+  .dd-label {
+    display: block;
+    margin: 0 2px 8px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--tnb-text-2);
+  }
+  .dd-control {
+    position: relative;
+  }
+  .dd-trigger {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-height: 68px;
+    padding: 7px 14px 7px 7px;
+    border: 1.5px solid var(--tnb-border-strong);
+    border-radius: var(--input-radius);
+    background: var(--tnb-raised);
+    color: var(--tnb-text);
+    text-align: left;
+    cursor: pointer;
+    transition-property: border-color, box-shadow, background-color;
+    transition-duration: var(--dur-hover);
+    transition-timing-function: var(--ease-out-soft);
+  }
+  .dd-trigger:hover:not(:disabled) {
+    border-color: var(--tnb-text);
+  }
+  .dd-trigger[aria-expanded='true'] {
+    border-color: var(--tnb-accent);
+    background: var(--tnb-surface);
+    box-shadow: 0 0 0 4px var(--tnb-accent-soft);
+  }
+  .dd-trigger:disabled {
+    cursor: default;
+  }
+  .dd-thumb {
+    display: block;
+    width: 52px;
+    height: 52px;
+    flex: none;
+    border-radius: calc(var(--input-radius) - 6px);
+    background: var(--tnb-plate);
+    object-fit: cover;
+  }
+  .dd-main {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+  .dd-main b,
+  .dd-main small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dd-main b {
+    font-family: var(--font-display);
+    font-size: 1.18rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .dd-main small {
+    font-size: 0.86rem;
+    color: var(--tnb-text-2);
+  }
+  .dd-chev {
+    flex: none;
+    color: var(--tnb-text-2);
+    transition: transform var(--dur-control) var(--ease-out-soft);
+  }
+  .dd-trigger[aria-expanded='true'] .dd-chev {
+    transform: rotate(180deg);
+    color: var(--tnb-accent);
+  }
+  .dd-loading {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 14px;
+  }
+  .dd-skel-line {
+    height: 18px;
+    width: 55%;
+  }
+  .dd-popup {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 30;
+    padding: 8px;
+    border: 1px solid var(--tnb-border);
+    border-radius: var(--card-radius);
+    background: var(--tnb-surface);
+    box-shadow: 0 30px 60px -24px rgb(43 34 28 / 0.45), var(--tnb-edge);
+  }
+  .dd-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin-bottom: 6px;
+    padding: 0 12px;
+    border-radius: calc(var(--card-radius) - 8px);
+    background: var(--tnb-raised);
+    color: var(--tnb-text-2);
+  }
+  .dd-search:focus-within {
+    box-shadow: 0 0 0 2px var(--tnb-accent);
+  }
+  .dd-search input {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 0;
+    border: 0;
+    background: transparent;
+    color: var(--tnb-text);
+    font: inherit;
+    outline: none;
+  }
+  .dd-list {
+    position: relative; /* options measure their offsetTop from the list */
+    max-height: min(340px, 50vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .dd-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 5px 10px 5px 5px;
+    border-radius: calc(var(--card-radius) - 8px);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .dd-option img {
+    width: 38px;
+    height: 38px;
+    flex: none;
+    border-radius: calc(var(--card-radius) - 12px);
+    background: var(--tnb-plate);
+    object-fit: cover;
+  }
+  .dd-option-label {
+    flex: 1;
+    min-width: 0;
+  }
+  .dd-option small {
+    font-weight: 500;
+    color: var(--tnb-text-2);
+    white-space: nowrap;
+  }
+  .dd-option[aria-selected='true'] {
+    background: var(--tnb-accent-soft);
+  }
+  .dd-option[data-active] {
+    outline: 2px solid var(--tnb-accent);
+    outline-offset: -2px;
+  }
+  .dd-tick {
+    flex: none;
+    color: var(--tnb-accent);
+  }
+  .dd-none {
+    padding: 10px 12px;
+    font-size: 0.9rem;
+    color: var(--tnb-text-2);
+  }
+  .dd-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 68px;
+    padding: 8px 10px 8px 14px;
+    border: 1.5px dashed var(--tnb-border-strong);
+    border-radius: var(--input-radius);
+    color: var(--tnb-text);
+  }
+
+  /* The wide summary row (the reference's "À la carte" box). */
+  .cmp-results {
+    margin-top: 22px;
+  }
+  .cmp-summary {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+    border: 1px solid var(--tnb-border);
+    border-radius: var(--card-radius);
+    background: var(--tnb-surface);
+    box-shadow: var(--tnb-shadow), var(--tnb-edge);
+  }
+  .cmp-summary-art {
+    display: grid;
+    place-items: center;
+    align-self: start;
+    width: 84px;
+    height: 84px;
+    border-radius: calc(var(--card-radius) - 8px);
+    background: var(--tnb-plate);
+  }
+  .cmp-summary-art img {
+    width: 86%;
+    height: 86%;
+    object-fit: contain;
+  }
+  .cmp-summary h2 {
+    font-size: clamp(1.55rem, 2.4vw, 2.1rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .cmp-summary-desc {
+    margin-top: 6px;
+    max-width: 40rem;
+    color: var(--tnb-text-2);
+    text-wrap: pretty;
+  }
+  .cmp-summary-chips,
+  .cmp-market-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .cmp-summary-chips {
+    margin-top: 12px;
+  }
+  .cmp-price {
+    grid-column: 1 / -1;
+    display: grid;
+    justify-items: start;
+    gap: 6px;
+    padding-top: 14px;
+    border-top: 1px solid var(--tnb-border);
+  }
+  .cmp-price-label {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--tnb-text-2);
+  }
+  .cmp-price-big {
+    font-family: var(--font-display);
+    font-size: 2.4rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  .cmp-price-range {
+    font-size: 0.9rem;
+    color: var(--tnb-text-2);
+  }
+  .cmp-price-note {
+    max-width: 17rem;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    color: var(--tnb-text-2);
+  }
+  .cmp-price .btn {
+    margin-top: 6px;
+  }
+  .cmp-summary-skeleton {
+    height: 176px;
+    border-radius: var(--card-radius);
+  }
+  .cmp-empty {
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+    margin-top: 18px;
+    padding: 28px 20px;
+    border: 1.5px dashed var(--tnb-border-strong);
+    border-radius: var(--card-radius);
+    text-align: center;
+    color: var(--tnb-text-2);
+  }
+
+  /* Stall cards (the product-card reference): four across from 1100px,
+     two on tablets, compact rows on phones (D14). */
+  .cmp-offers {
+    position: relative; /* leaving cards are popped out of the grid (AnimatePresence popLayout) */
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 20px;
+  }
+  .cmp-offer-skeleton {
+    aspect-ratio: 4 / 5.4;
+    border-radius: var(--card-radius);
+  }
+  .offer-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 12px;
+    border: 1px solid var(--tnb-border);
+    border-radius: var(--card-radius);
+    background: var(--tnb-surface);
+    box-shadow: var(--tnb-shadow), var(--tnb-edge);
+    transition-property: border-color, box-shadow;
+    transition-duration: var(--dur-hover);
+    transition-timing-function: var(--ease-out-soft);
+  }
+  .offer-card:hover {
+    border-color: var(--tnb-border-strong);
+    box-shadow: var(--tnb-shadow-lift), var(--tnb-edge);
+  }
+  .offer-photo {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    aspect-ratio: 4 / 3.3;
+    border-radius: calc(var(--card-radius) - 12px);
+    background: var(--tnb-plate);
+  }
+  .offer-photo img.photo-img {
+    transition: transform 420ms var(--ease-out-soft);
+  }
+  .offer-card:hover .offer-photo img.photo-img {
+    transform: scale(1.04);
+  }
+  .offer-photo .photo-placeholder {
+    height: 100%;
+  }
+  .offer-poster {
+    width: 100%;
+    height: 100%;
+    padding: 8%;
+    object-fit: contain;
+  }
+  .offer-tag,
+  .offer-rate {
+    position: absolute;
+    top: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.94);
+    color: #2b221c;
+    font-size: 0.8rem;
+    font-weight: 600;
+    box-shadow: 0 2px 8px -4px rgb(0 0 0 / 0.3);
+  }
+  .offer-tag {
+    left: 10px;
+  }
+  .offer-rate {
+    right: 10px;
+  }
+  .offer-rate small,
+  .offer-meta small {
+    font-weight: 500;
+  }
+  .offer-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 14px 6px 4px;
+  }
+  .offer-title {
+    font-family: var(--font-display);
+    font-size: 1.22rem;
+    font-weight: 600;
+    line-height: 1.15;
+  }
+  .offer-title a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+  .offer-meta {
+    display: none;
+  }
+  .offer-sub {
+    margin-top: 4px;
+    font-size: 0.9rem;
+    color: var(--tnb-text-2);
+  }
+  .offer-details {
+    margin-top: 6px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--tnb-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .offer-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .offer-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-self: stretch;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 10px;
+    margin-top: auto;
+    padding-top: 14px;
+  }
+  .offer-foot > :last-child {
+    margin-left: auto;
+  }
+  .offer-foot-end {
+    padding-top: 18px;
+  }
+  .offer-price {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 600;
+  }
+  .offer-ref {
+    margin-left: 4px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgb(31 25 22 / 0.74);
+    color: #f8f1e7;
+    font-size: 0.68rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .offer-end {
+    border-style: dashed;
+    border-color: var(--tnb-border-strong);
+    background: var(--tnb-raised);
+    box-shadow: none;
+  }
+  .offer-stack {
+    position: relative;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    aspect-ratio: 4 / 3.3;
+    border-radius: calc(var(--card-radius) - 12px);
+    background: var(--tnb-plate);
+  }
+  .offer-stack img {
+    position: absolute;
+    width: 46%;
+    aspect-ratio: 1;
+    border: 3px solid var(--tnb-surface);
+    border-radius: calc(var(--card-radius) - 12px);
+    object-fit: cover;
+    box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.5);
+  }
+  .offer-stack img:nth-child(1) {
+    translate: -34% -6%;
+    rotate: -8deg;
+  }
+  .offer-stack img:nth-child(2) {
+    translate: 34% 6%;
+    rotate: 7deg;
+  }
+  .offer-count {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 74px;
+    height: 74px;
+    border-radius: 999px;
+    background: var(--tnb-text);
+    color: var(--tnb-surface);
+    font-family: var(--font-display);
+    font-size: 1.7rem;
+    font-weight: 600;
+    box-shadow: 0 12px 26px -12px rgb(0 0 0 / 0.6);
+  }
+  .offer-done {
+    justify-content: center;
+    gap: 10px;
+    padding: 26px 22px;
+  }
+  .offer-done .offer-body {
+    flex: none;
+    padding: 0;
+  }
+  .offer-done-icon {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 999px;
+    background: var(--tnb-success-soft);
+    color: var(--tnb-success);
+  }
+  .cmp-fewer {
+    display: flex;
+    justify-content: center;
+    margin-top: 18px;
+  }
+
+  @media (min-width: 768px) {
+    .cmp-filters {
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+  }
+  /* The three-part summary row needs desktop width; tablets keep the price block underneath. */
+  @media (min-width: 1024px) {
+    .cmp-summary {
+      grid-template-columns: auto 1fr auto;
+      gap: 28px;
+      padding: 22px 28px 22px 22px;
+    }
+    .cmp-summary-art {
+      align-self: center;
+      width: 132px;
+      height: 132px;
+    }
+    .cmp-price {
+      grid-column: auto;
+      justify-items: end;
+      padding: 0 0 0 28px;
+      border-top: 0;
+      border-left: 1px solid var(--tnb-border);
+      text-align: right;
+    }
+    .cmp-price-big {
+      font-size: 3rem;
+    }
+  }
+  @media (min-width: 1100px) {
+    .cmp-offers {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 20px;
+    }
+  }
+  @media (max-width: 639px) {
+    .cmp-offers {
+      display: block;
+      overflow: hidden;
+      border: 1px solid var(--tnb-border);
+      border-radius: var(--card-radius);
+      background: var(--tnb-surface);
+      box-shadow: var(--tnb-shadow), var(--tnb-edge);
+    }
+    .cmp-offers > li + li {
+      border-top: 1px solid var(--tnb-border);
+    }
+    .cmp-offer-skeleton {
+      height: 104px;
+      aspect-ratio: auto;
+      border-radius: 0;
+    }
+    .offer-card {
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      column-gap: 12px;
+      height: auto;
+      padding: 12px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+    .offer-card:hover {
+      box-shadow: none;
+    }
+    .offer-end {
+      background: var(--tnb-raised);
+    }
+    .offer-photo,
+    .offer-stack {
+      width: 72px;
+      height: 72px;
+      aspect-ratio: auto;
+    }
+    .offer-tag,
+    .offer-rate,
+    .offer-photo .ref-badge {
+      display: none;
+    }
+    .offer-body {
+      padding: 0;
+    }
+    .offer-title {
+      font-size: 1.05rem;
+    }
+    .offer-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0 4px;
+      margin-top: 2px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .offer-meta-rate {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .offer-sub,
+    .offer-details {
+      margin-top: 2px;
+      font-size: 0.82rem;
+    }
+    .offer-chips {
+      margin-top: 6px;
+    }
+    .offer-foot {
+      padding-top: 8px;
+    }
+    .offer-price {
+      font-size: 1.25rem;
+    }
+    .offer-stack img {
+      width: 58%;
+      border-width: 2px;
+    }
+    .offer-count {
+      width: 40px;
+      height: 40px;
+      font-size: 1rem;
+    }
+    .offer-done {
+      display: block;
+      padding: 16px;
+    }
+    .offer-done-icon {
+      width: 36px;
+      height: 36px;
+      margin-bottom: 6px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .offer-card:hover .offer-photo img.photo-img {
+    transform: none !important;
+  }
+}

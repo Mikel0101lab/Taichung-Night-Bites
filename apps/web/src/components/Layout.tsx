@@ -12,10 +12,11 @@ import { BRAND_LINE, MARKET_ADDRESSES, ROLE_LABEL, contact, directionsUrl } from
 import { Wordmark } from './ui';
 import { MOTION } from '../lib/motion';
 
+/** Main navigation. "Food" is Explore Food; dish, item and stall pages belong to it. */
 const NAV = [
-  { to: '/explore', label: 'Explore Food' },
-  { to: '/markets', label: 'Markets' },
-  { to: '/compare', label: 'Compare Prices' },
+  { to: '/', label: 'Home', match: (p: string) => p === '/' },
+  { to: '/explore', label: 'Food', match: (p: string) => /^\/(explore|dishes|menu-items|stalls)/.test(p) },
+  { to: '/compare', label: 'Price Comparison', match: (p: string) => p.startsWith('/compare') },
 ];
 
 function DesktopNav() {
@@ -23,28 +24,54 @@ function DesktopNav() {
   return (
     <ul className="hidden items-center gap-1 lg:flex">
       {NAV.map((item) => {
-        const active = pathname.startsWith(item.to);
+        const active = item.match(pathname);
         return (
           <li key={item.to} className="relative">
-            <NavLink
+            <Link
               to={item.to}
-              className={`relative block rounded-lg px-3 py-2 text-[0.95rem] font-semibold transition-colors duration-200 ${
-                active ? 'text-fg' : 'text-muted hover:text-fg'
+              aria-current={active ? 'page' : undefined}
+              className={`relative block rounded-full px-4 py-2.5 text-[0.98rem] font-semibold transition-colors duration-200 ${
+                active ? 'text-fg' : 'text-muted hover:bg-raised hover:text-fg'
               }`}
             >
               {item.label}
               {active && (
                 <motion.span
                   layoutId="nav-underline"
-                  className="absolute right-3 -bottom-0.5 left-3 h-[3px] rounded-full bg-accent"
+                  className="absolute right-4 -bottom-0.5 left-4 h-[3px] rounded-full bg-accent"
                   transition={MOTION.control}
                 />
               )}
-            </NavLink>
+            </Link>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/** Phones and tablets: the same three links as a second row of pills. */
+function CompactNav() {
+  const { pathname } = useLocation();
+  return (
+    <div className="border-t border-line lg:hidden">
+      <ul className="container-wide flex gap-2 py-2" aria-label="Main sections">
+        {NAV.map((item) => {
+          const active = item.match(pathname);
+          return (
+            <li key={item.to}>
+              <Link
+                to={item.to}
+                aria-current={active ? 'page' : undefined}
+                className="choice !min-h-10 !px-3.5 text-[0.92rem]"
+              >
+                {item.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -91,29 +118,41 @@ function PlanLink() {
   );
 }
 
+/** Account name (or Sign in), then the Stall Owner / Admin area for those roles. */
 function AccountLink() {
   const { user, ready } = useAuth();
-  if (!ready) return <span className="hidden h-9 w-24 md:block" aria-hidden="true" />;
-  return user ? (
-    <div className="hidden items-center gap-2 md:flex">
+  if (!ready) return <span className="hidden h-10 w-24 md:block" aria-hidden="true" />;
+  if (!user) {
+    return (
+      <>
+        <Link to="/signin" className="btn btn-sm btn-primary hidden md:inline-flex">
+          Sign in
+        </Link>
+        <Link to="/signin" className="icon-btn md:hidden" aria-label="Sign in">
+          <UserRound size={21} aria-hidden="true" />
+        </Link>
+      </>
+    );
+  }
+  return (
+    <>
+      <Link to="/account" className="btn btn-sm btn-secondary hidden max-w-[11rem] md:inline-flex">
+        <UserRound size={16} aria-hidden="true" /> <span className="truncate">{user.nickname}</span>
+      </Link>
+      <Link to="/account" className="icon-btn md:hidden" aria-label={`Account (${user.nickname})`}>
+        <UserRound size={21} aria-hidden="true" />
+      </Link>
       {user.role === 'owner' && (
-        <Link to="/owner" className="btn btn-sm btn-secondary" aria-label="Stall Owner area">
+        <Link to="/owner" className="btn btn-sm btn-secondary hidden xl:inline-flex" aria-label="Stall Owner area">
           Stall Owner
         </Link>
       )}
       {user.role === 'admin' && (
-        <Link to="/admin" className="btn btn-sm btn-secondary">
+        <Link to="/admin" className="btn btn-sm btn-secondary hidden xl:inline-flex">
           Admin
         </Link>
       )}
-      <Link to="/account" className="btn btn-sm btn-secondary max-w-[11rem]">
-        <UserRound size={16} aria-hidden="true" /> <span className="truncate">{user.nickname}</span>
-      </Link>
-    </div>
-  ) : (
-    <Link to="/signin" className="btn btn-sm btn-primary hidden md:inline-flex">
-      Sign in
-    </Link>
+    </>
   );
 }
 
@@ -123,8 +162,7 @@ function MobileMenu() {
   const { pathname } = useLocation();
   useEffect(() => setOpen(false), [pathname]);
   const links = [
-    { to: '/', label: 'Home' },
-    ...NAV,
+    ...NAV.map(({ to, label }) => ({ to, label })),
     { to: '/plan', label: 'Snack plan' },
     ...(user?.role === 'owner' ? [{ to: '/owner', label: 'Stall Owner' }] : []),
     ...(user?.role === 'admin' ? [{ to: '/admin', label: 'Admin' }] : []),
@@ -132,7 +170,7 @@ function MobileMenu() {
   ];
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger className="icon-btn lg:hidden" aria-label="Open menu">
+      <Dialog.Trigger className="icon-btn xl:hidden" aria-label="Open menu">
         <Menu size={24} />
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -157,7 +195,7 @@ function MobileMenu() {
                     to={l.to}
                     end={l.to === '/'}
                     className={({ isActive }) =>
-                      `flex min-h-12 items-center rounded-xl px-4 text-lg font-semibold ${isActive ? 'bg-accent-soft text-accent' : 'hover:bg-raised'}`
+                      `flex min-h-12 items-center rounded-2xl px-4 text-lg font-semibold ${isActive ? 'bg-accent-soft text-accent' : 'hover:bg-raised'}`
                     }
                   >
                     {l.label}
@@ -173,21 +211,34 @@ function MobileMenu() {
 }
 
 function Header() {
+  // A soft shadow once the page scrolls; the height never changes, so nothing jumps.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur-md">
-      <nav aria-label="Main" className="container-page flex h-[68px] items-center justify-between gap-3">
-        <Link to="/" aria-label="Taichung Night Bites, home" className="min-w-0 shrink rounded-lg">
+    <header
+      className={`sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur-md transition-shadow duration-200 ${
+        scrolled ? 'shadow-[0_6px_18px_-12px_rgb(43_34_28/0.25)]' : ''
+      }`}
+    >
+      <nav aria-label="Main" className="container-wide grid h-[72px] grid-cols-[1fr_auto] items-center gap-3 lg:grid-cols-[1fr_auto_1fr]">
+        <Link to="/" aria-label="Taichung Night Bites, home" className="min-w-0 justify-self-start rounded-lg">
           <Wordmark />
         </Link>
         <DesktopNav />
-        <div className="flex items-center gap-1 sm:gap-2">
-          <RoleBadge className="hidden sm:inline-flex" />
+        <div className="flex items-center gap-1 justify-self-end sm:gap-2">
           <ThemeToggle />
           <PlanLink />
+          <RoleBadge className="hidden sm:inline-flex" />
           <AccountLink />
           <MobileMenu />
         </div>
       </nav>
+      <CompactNav />
     </header>
   );
 }
@@ -195,23 +246,38 @@ function Header() {
 function Footer() {
   const { data } = useApi<{ markets: Market[] }>('/markets');
   const markets = data?.markets?.length ? data.markets : MARKET_ADDRESSES;
+  const foodLinks = [...NAV.map(({ to, label }) => ({ to, label })), { to: '/plan', label: 'Snack plan' }];
   return (
-    <footer className="mt-20 border-t border-line bg-surface">
-      <div className="container-page grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-[1.3fr_1.6fr_0.8fr_1fr]">
+    <footer className="mt-24 border-t border-line bg-surface">
+      <div className="container-wide grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.35fr_0.75fr_1.7fr_1fr] lg:gap-12">
         <div>
           <Wordmark />
-          <p className="mt-4 max-w-sm text-[0.95rem] text-muted">{BRAND_LINE}</p>
+          <p className="mt-4 max-w-xs text-[0.95rem] text-muted">{BRAND_LINE}</p>
         </div>
+        <nav aria-labelledby="footer-food">
+          <h2 id="footer-food" className="font-display text-lg">
+            Food
+          </h2>
+          <ul className="mt-3 space-y-2 text-[0.95rem]">
+            {foodLinks.map((n) => (
+              <li key={n.to}>
+                <Link className="text-muted hover:text-fg hover:underline" to={n.to}>
+                  {n.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
         <div>
-          <h2 className="text-sm font-bold tracking-[0.12em] uppercase">The markets</h2>
-          <ul className="mt-3 space-y-4 text-[0.95rem]">
+          <h2 className="font-display text-lg">Markets</h2>
+          <ul className="mt-3 grid gap-5 text-[0.95rem] md:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
             {markets.map((m) => (
               <li key={m.market_id}>
-                <Link to={`/markets/${m.market_id}`} className="font-semibold hover:text-accent hover:underline">
+                <Link to={`/explore?market=${m.market_id}`} className="font-semibold hover:text-accent hover:underline">
                   {m.name}
                 </Link>
                 {m.address && (
-                  <p className="mt-0.5 flex gap-1.5 text-sm text-muted">
+                  <p className="mt-1 flex gap-1.5 text-sm text-muted">
                     <MapPin size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
                     <span>
                       {m.address}
@@ -228,7 +294,7 @@ function Footer() {
                     href={directionsUrl(m.address_zh || m.address)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline"
+                    className="mt-1 inline-flex min-h-8 items-center gap-1 text-sm font-semibold text-accent hover:underline"
                   >
                     <Navigation size={14} aria-hidden="true" /> Directions
                     <span className="sr-only"> to {m.name} (opens Google Maps in a new tab)</span>
@@ -239,19 +305,7 @@ function Footer() {
           </ul>
         </div>
         <div>
-          <h2 className="text-sm font-bold tracking-[0.12em] uppercase">Explore</h2>
-          <ul className="mt-3 space-y-2 text-[0.95rem]">
-            {[...NAV, { to: '/plan', label: 'Snack plan' }].map((n) => (
-              <li key={n.to}>
-                <Link className="text-muted hover:text-fg hover:underline" to={n.to}>
-                  {n.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h2 className="text-sm font-bold tracking-[0.12em] uppercase">Contact</h2>
+          <h2 className="font-display text-lg">Contact</h2>
           <ul className="mt-3 space-y-2 text-[0.95rem] text-muted">
             <li className="flex items-center gap-2">
               <Mail size={16} aria-hidden="true" />
@@ -275,14 +329,14 @@ function Footer() {
             </li>
           </ul>
           {contact.isPreview && (
-            <p className="mt-3 inline-block rounded-lg bg-raised px-2.5 py-1.5 text-xs font-semibold text-muted">
-              Preview contact details — not in service yet.
+            <p className="mt-3 inline-block rounded-xl bg-raised px-2.5 py-1.5 text-xs font-semibold text-muted">
+              Preview contact details, not in service yet.
             </p>
           )}
         </div>
       </div>
       <div className="border-t border-line">
-        <div className="container-page flex flex-col gap-2 py-5 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
+        <div className="container-wide flex flex-col gap-2 py-5 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Taichung Night Bites</p>
           <p>Stall listings, prices, and reviews in this preview are sample data.</p>
         </div>

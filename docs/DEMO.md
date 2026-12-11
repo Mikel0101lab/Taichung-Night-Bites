@@ -4,10 +4,10 @@ Run `npm run db:reset` first so the data matches this script (it loads `seed.sql
 
 ## Update 2 in five minutes
 
-1. **Switch theme.** Header sun/moon button: beige page and white cards become the warm dark palette; reload and the choice stays.
-2. **Browse a photographed dish.** Explore → Mango Shaved Ice (or any card): the photo carries a "Reference photo" badge. Open a listing: the caption says it is not this stall's serving and gives the creator, licence and a Source link. A Stall Owner's own upload replaces it.
+1. **Switch theme.** Header sun/moon button: cream page and white cards become the warm dark palette; reload and the choice stays.
+2. **Browse a photographed dish.** Food → Mango Shaved Ice (or any poster). Home and Food show cartoon posters; photos start on the dish page, where the photo carries a "Reference photo" badge. Open a listing: the caption says it is not this stall's serving and gives the creator, licence and a Source link. A Stall Owner's own upload replaces it.
 3. **Test NT$100 affordability.** Sign in as the User account, set the budget to NT$100 on Snack plan. "All bites within your budget" lists every eligible offer at NT$100 or less (62 in the expanded data, including ones with no reviews), paged 12 at a time. Add a NT$60 item: the list shrinks to what still fits; remove it and it comes back.
-4. **Change comparison markets.** Compare Prices → Braised Pork Noodles. All markets: 2 stalls; Tunghai 1, Fengjia 0 (an empty, labelled result), Yizhong 1. The dish picker, the rows, the summary and the market chips always agree.
+4. **Change comparison markets.** Price Comparison → open the **Dish** box, type "braised", pick Braised Pork Noodles. All markets: 2 stalls; Tunghai 1, Fengjia 0 (an empty, labelled result with **Compare across all markets**), Yizhong 1. The dish box, the stall cards, the summary and the market chips always agree.
 5. **Publish a matching owner listing and watch the count.** Keep the Compare page open in one window. In another, sign in as the Stall Owner account, open the approved stall's menu, search the catalog for "braised pork noodles", pick it (typing a near-duplicate such as "Braised-Pork Noodles" as a new dish is refused), set a price and **Publish**. Within about 10 seconds (the live refresh interval) the open Compare page shows 3 stalls without a reload. Archive the listing and the count drops back.
 
 (The fixed 2 → 3 → 4 → 5 fixture from the brief runs in the test database: `apps/api/test/update2.test.ts`.)
@@ -26,13 +26,13 @@ The three role accounts and their passwords are listed in `.local/TEST-ACCOUNTS.
 
 ## 1. Browse as a guest (1 min)
 
-- Home: the cartoon hero animates in once. Pick a market in the tabs. **Top-rated bites** shows up to 6 dishes with at least 3 reviews, with their photos.
+- Home: the fried chicken photo fades in over the blurred Fengjia night and floats gently. **Top Rated Dishes** shows 10 posters ranked by reviews pooled across all three markets (at least 3 reviews each). Hover one (or Tab to it): its story slides out beside it, with ingredients, where it is sold and **Compare prices**; on a phone, tap the ⓘ button instead. **More to Explore** adds 5 more and **See more dishes** opens Food. A market card (now the real market photo) opens Food with that market already selected; on Food, hover a market (or press its **Visiting guide** button) for hours, directions, transport and payment.
 - Use the theme button beside the role badge. Reload: the choice stays.
 - Open a menu item and click **Add to plan** or **Write a review**. A prompt asks you to sign in, with **Keep browsing** to carry on.
 
 ## 2. Query A: first place in each market, ties kept (1 min)
 
-`/api/top-dishes` (the "Top dish" badge) returns every first-place dish, ties included. With the Update 2 demo expansion loaded, first place is:
+`/api/top-dishes` (the "Top at Fengjia" style badge on Home's posters) returns every first-place dish, ties included. With the Update 2 demo expansion loaded, first place is:
 
 - Fengjia: Mango Shaved Ice (4.67 from 3 reviews)
 - Tunghai: Torched Beef Cubes (4.75 from 4 reviews)
@@ -42,8 +42,10 @@ The expanded reviews removed the ties the original seed had, so the tie rule is 
 
 ## 3. Queries B and C (1 min)
 
-- **No peanuts at Fengjia:** Explore → Market: Fengjia → No peanuts listed. Grilled Corn and Torched Beef Cubes have no recorded ingredients, so they show "Ingredients unknown" and are left out.
-- **Budget:** set a price range on Explore. Averages are per listing, not per review.
+- **No peanuts at Fengjia:** Food → Fengjia market card → **No peanuts listed** (top of the Leave out box). Grilled Corn and Torched Beef Cubes have no recorded ingredients, so they are left out too, as the box explains.
+- **Average price:** every Food poster shows "Avg NT$…" for the selected market; set **Average NT$** min–max to filter. Averages are per listing, not per review.
+- **Average price per dish across stalls (Price Comparison):** pick Fried Chicken Cutlet. The wide summary row shows the mean listing price (NT$103 from 5 listings), the lowest and highest price, and the note "Reviews do not affect prices". The three cheapest stalls follow as cards (Lowest price and Best rated chips); **View more** shows the other two, and a dish sold by three stalls or fewer ends with "That's every stall". Signed in, **Add to plan** on a card turns into **Remove from plan**.
+- **Dessert:** Food → Dessert shows Mango Shaved Ice and Peanut Ice Cream Roll (category added by migrations `005` and `006`).
 
 ## 4. Snack plan (1.5 min)
 
@@ -60,7 +62,7 @@ Sign in as the Stall Owner account (choose **Stall Owner** on the sign-in page; 
 
 - **Overview:** stall status, listings, recent reviews.
 - **Applications:** the pending stall waits for an admin; its history shows each step.
-- **Menu:** listings grouped by Snack / Side dish / Main course / Drink; publish, unpublish, mark sold out.
+- **Menu:** listings grouped by Snack / Side dish / Main course / Drink / Dessert; publish, unpublish, mark sold out.
 - **Photos:** drop a JPEG/PNG/WebP onto the drop zone, watch the progress bar, then reorder (the first photo is the cover). The public item page shows the gallery and lightbox, replacing the reference photo. A listing whose dish has no reference photo shows "Photo coming soon".
 
 ## 6. Admin (1.5 min)

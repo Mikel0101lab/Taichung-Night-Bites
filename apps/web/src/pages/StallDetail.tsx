@@ -36,7 +36,7 @@ export default function StallDetail() {
 
   return (
     <div className="container-page">
-      <Breadcrumbs items={[{ label: 'Markets', to: '/markets' }, { label: stall.market_name, to: `/markets/${stall.market_id}` }, { label: stall.stall_name }]} />
+      <Breadcrumbs items={[{ label: 'Food', to: '/explore' }, { label: stall.market_name, to: `/explore?market=${stall.market_id}` }, { label: stall.stall_name }]} />
       <header className="grid gap-6 pt-8 pb-8 lg:grid-cols-[1fr_320px] lg:items-end">
         <div>
           <p className="text-sm font-semibold tracking-[0.12em] text-accent uppercase">Stall</p>
@@ -45,7 +45,7 @@ export default function StallDetail() {
           </h1>
           <p className="mt-3 flex flex-wrap items-center gap-x-2 text-muted">
             <MapPin size={17} aria-hidden="true" />
-            <Link to={`/markets/${stall.market_id}`} className="link">
+            <Link to={`/explore?market=${stall.market_id}`} className="link">
               {stall.market_name}
             </Link>
             {stall.location_note && <span>· {stall.location_note}</span>}

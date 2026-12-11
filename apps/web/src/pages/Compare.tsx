@@ -1,106 +1,139 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { ReceiptText, Wallet } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ChevronUp, Wallet } from 'lucide-react';
 import { EmptyState, ErrorState, PageIntro, Skeleton } from '../components/ui';
-import { OffersList } from './DishDetail';
+import { Dropdown, type DropdownOption } from '../components/compare/Dropdown';
+import { EndCard, OfferCard, SummaryBox, type CompareDish, type CompareStats, type MarketCount } from '../components/compare/CompareCards';
+import { categoryEmblemUrl, hasOwnArt, posterUrl } from '../components/DishArt';
+import { marketArt } from '../components/MarketCards';
 import { qs } from '../lib/api';
 import { LIVE_REFRESH_MS, useApi } from '../lib/useApi';
-import { categoryLabel, formatNT, plural } from '../lib/format';
+import { categoryLabel, formatNT, plural, stallCountLabel } from '../lib/format';
+import { MOTION } from '../lib/motion';
 import type { Category, ExploreDish, Market, Offer } from '../lib/types';
 
 interface CompareOption {
   dish_id: number;
   dish_name: string;
-  category: string;
+  category: Category;
+  illustration_key: string | null;
   stall_count: number;
   total_stall_count: number;
 }
 interface CompareData {
-  dish: { dish_id: number; dish_name: string; category: Category };
+  dish: CompareDish;
   market_id: number | null;
   offers: Offer[];
-  stats: { stall_count: number; listing_count: number; min_price: number | null; max_price: number | null; avg_price: number | null };
-  markets: { market_id: number; name: string; stall_count: number }[];
+  stats: CompareStats;
+  markets: MarketCount[];
 }
 
-/** "1 stall", "2 stalls", or the empty wording for a market with none. */
-export function stallCountLabel(n: number, inMarket: boolean) {
-  if (n === 0) return inMarket ? 'No stalls in this market' : 'No stalls';
-  return plural(n, 'stall');
-}
+const short = (name: string) => name.replace(' Night Market', '');
+const listFormat = new Intl.ListFormat('en', { type: 'conjunction' });
 
-function Receipt({ dishId, market, onAllMarkets }: { dishId: string; market: string; onAllMarkets: () => void }) {
-  const { data, error, reload } = useApi<CompareData>(`/compare/dishes/${dishId}${qs({ market })}`, { refreshMs: LIVE_REFRESH_MS });
-  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
-  // While a new dish or market loads, never show the previous scope's numbers.
-  const current = data && String(data.dish.dish_id) === dishId && String(data.market_id ?? '') === market;
-  if (!current)
-    return (
-      <div className="mt-6" aria-busy="true">
-        <p className="sr-only" role="status">
-          Loading prices…
-        </p>
-        <Skeleton className="h-80" />
+/** Summary skeleton plus four card-shaped skeletons in the same grid, so nothing jumps. */
+function ResultsSkeleton() {
+  return (
+    <div className="cmp-results" aria-busy="true">
+      <p className="sr-only" role="status">
+        Loading prices…
+      </p>
+      <Skeleton className="cmp-summary-skeleton" />
+      <div className="cmp-offers">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="cmp-offer-skeleton" />
+        ))}
       </div>
-    );
+    </div>
+  );
+}
+
+/**
+ * One dish in one scope. Mounted per dish + market (see the key in Compare),
+ * so a new scope never shows the previous one's numbers and starts collapsed,
+ * while the 10-second live refresh keeps cards, their order and "View more".
+ */
+function Results({ dishId, market, onAllMarkets, onTryMarket }: { dishId: string; market: string; onAllMarkets: () => void; onTryMarket: () => void }) {
+  const { data, error, reload } = useApi<CompareData>(`/compare/dishes/${dishId}${qs({ market })}`, { refreshMs: LIVE_REFRESH_MS });
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
+  const listRef = useRef<HTMLUListElement>(null);
+  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
+  const current = data && String(data.dish.dish_id) === dishId && String(data.market_id ?? '') === market;
+  if (!current) return <ResultsSkeleton />;
+
   const { dish, offers, stats, markets } = data;
   const scope = markets.find((m) => String(m.market_id) === market)?.name ?? 'All markets';
+  const lowest = Math.min(...offers.map((o) => o.price_ntd));
+  const ratings = offers.filter((o) => o.avg_rating != null && o.review_count > 0).map((o) => o.avg_rating!);
+  const best = ratings.length ? Math.max(...ratings) : null;
+  const showAll = expanded || offers.length <= 3;
+  const visible = showAll ? offers : offers.slice(0, 3);
+  const focusCard = (selector: string) => requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(selector)?.focus());
+  const firstHidden = offers[3]?.menu_item_id;
 
   return (
-    <div key={`${dishId}-${market}`} className="anim-fade-up receipt mt-6 px-5 py-8 md:px-10">
-      <div className="text-center">
-        <p className="font-mono text-xs tracking-[0.3em] text-muted uppercase">Price comparison</p>
-        <h2 className="mt-2 text-4xl">{dish.dish_name}</h2>
-        <p className="mt-1 text-sm text-muted">
-          {categoryLabel(dish.category)} · scope: <strong className="text-fg">{scope}</strong>
-        </p>
-        <p className="mt-3 text-lg font-semibold" role="status" aria-live="polite">
-          {stats.stall_count === 0 ? (market ? `No stalls in ${scope} sell this dish right now` : 'No stalls sell this dish right now') : `${stallCountLabel(stats.stall_count, !!market)}${market ? ` in ${scope}` : ' across all markets'}`}
-        </p>
-        <ul className="mt-3 flex flex-wrap justify-center gap-2" aria-label="Stalls per market">
-          {markets.map((m) => (
-            <li key={m.market_id} className={`chip ${String(m.market_id) === market ? 'chip-accent' : ''} ${m.stall_count === 0 ? 'opacity-60' : ''}`}>
-              {m.name.replace(' Night Market', '')} · {m.stall_count}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <hr className="receipt-rule my-6" />
+    <div className="cmp-results">
+      <SummaryBox dish={dish} stats={stats} markets={markets} market={market} scope={scope} />
       {offers.length === 0 ? (
-        <div className="text-center">
-          <p className="text-muted">No stall in {scope} lists {dish.dish_name} at the moment. The count updates by itself when one does.</p>
+        <div className="cmp-empty">
+          <p>No stall in {scope} lists {dish.dish_name} at the moment. The count updates by itself when one does.</p>
           {market && (
-            <button type="button" className="btn btn-secondary mt-4" onClick={onAllMarkets}>
+            <button type="button" className="btn btn-secondary" onClick={onAllMarkets}>
               Compare across all markets
             </button>
           )}
         </div>
       ) : (
         <>
-          <OffersList offers={offers} compact />
-          <hr className="receipt-rule my-6" />
-          <dl className="tabular mx-auto max-w-md space-y-2 text-[1.02rem]">
-            <div className="flex justify-between">
-              <dt className="text-muted">Lowest stall price</dt>
-              <dd className="font-semibold">{formatNT(stats.min_price)}</dd>
+          <ul ref={listRef} id={listId} className="cmp-offers" aria-label={`Stalls selling ${dish.dish_name}, cheapest first`}>
+            {/* popLayout: a card that leaves (live refresh, Show fewer) stops taking space at once. */}
+            <AnimatePresence initial={false} mode="popLayout">
+              {visible.map((o, i) => (
+                <motion.li key={o.menu_item_id} exit={{ opacity: 0, transition: MOTION.rowExit }}>
+                  <div className="anim-fade-up h-full" style={{ animationDelay: `${(i % 4) * 40}ms` }}>
+                    <OfferCard offer={o} dish={dish} lowest={lowest} best={best} many={offers.length > 1} />
+                  </div>
+                </motion.li>
+              ))}
+              {!(expanded && offers.length > 3) && (
+                <motion.li key="end" exit={{ opacity: 0, transition: MOTION.rowExit }}>
+                  <div className="anim-fade-up h-full" style={{ animationDelay: `${Math.min(visible.length, 3) * 40}ms` }}>
+                    <EndCard
+                      offers={offers}
+                      stallCount={stats.stall_count}
+                      dish={dish}
+                      market={market}
+                      scope={scope}
+                      listId={listId}
+                      onMore={() => {
+                        setExpanded(true);
+                        focusCard(`[data-offer="${firstHidden}"] .offer-title a`); // the first newly shown stall
+                      }}
+                      onTryMarket={onTryMarket}
+                    />
+                  </div>
+                </motion.li>
+              )}
+            </AnimatePresence>
+          </ul>
+          {expanded && offers.length > 3 && (
+            <div className="cmp-fewer">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                aria-expanded="true"
+                aria-controls={listId}
+                onClick={() => {
+                  setExpanded(false);
+                  focusCard('.offer-more button');
+                }}
+              >
+                <ChevronUp size={16} aria-hidden="true" /> Show fewer stalls
+              </button>
             </div>
-            <div className="flex justify-between">
-              <dt className="text-muted">Highest stall price</dt>
-              <dd className="font-semibold">{formatNT(stats.max_price)}</dd>
-            </div>
-            <div className="flex justify-between border-t-2 border-fg pt-2 text-lg">
-              <dt className="font-semibold">Mean listing price</dt>
-              <dd className="text-2xl font-bold">{formatNT(stats.avg_price)}</dd>
-            </div>
-            <p className="pt-1 text-center text-sm text-muted">
-              Mean of {plural(stats.listing_count, 'listing')} from {plural(stats.stall_count, 'stall')} in {scope}. Reviews do not affect prices.
-            </p>
-          </dl>
-          <div className="mt-6 text-center">
-            <Link to={`/dishes/${dish.dish_id}${market ? `?market=${market}` : ''}`} className="link">
-              Open the full dish page
-            </Link>
-          </div>
+          )}
         </>
       )}
     </div>
@@ -131,7 +164,7 @@ function BudgetFinder({ markets }: { markets: Market[] }) {
     <section id="budget" className="mt-20 scroll-mt-24" aria-labelledby="budget-title">
       <div className="flex items-center gap-2">
         <Wallet className="text-accent" size={24} aria-hidden="true" />
-        <h2 id="budget-title" className="text-3xl md:text-4xl">
+        <h2 id="budget-title" className="section-title">
           Dishes within your budget
         </h2>
       </div>
@@ -182,7 +215,7 @@ function BudgetFinder({ markets }: { markets: Market[] }) {
             <p className="mb-3 text-sm text-muted">
               {plural(data.dishes.length, 'dish', 'dishes')} with an average price from {formatNT(data.min)} to {formatNT(data.max)} · {scope}
             </p>
-            <ul className="divide-y divide-line overflow-hidden rounded-[20px] border border-line bg-surface">
+            <ul className="divide-y divide-line overflow-hidden rounded-[var(--card-radius)] border border-line bg-surface">
               {data.dishes.map((d) => (
                 <li key={d.dish_id}>
                   <Link
@@ -213,13 +246,22 @@ function BudgetFinder({ markets }: { markets: Market[] }) {
   );
 }
 
+/**
+ * Price Comparison (round 2): Dish and Market boxes, a wide summary row with
+ * Query C's prices, three stall cards cheapest first and a fourth box that
+ * offers the rest or says every stall is shown. URL params: dish, market,
+ * bmin, bmax, bmarket. The contract in e2e/compare.spec.ts guards the rest.
+ */
 export default function Compare() {
   const [sp, setSp] = useSearchParams();
-  const dishId = sp.get('dish') ?? '';
+  // Only a positive whole number reaches the API path; anything else falls back to the default dish.
+  const rawDish = sp.get('dish') ?? '';
+  const dishId = /^[1-9]\d*$/.test(rawDish) ? rawDish : '';
   const market = sp.get('market') ?? '';
   const dishes = useApi<{ dishes: CompareOption[]; market_id: number | null }>(`/compare/dishes${qs({ market })}`, { refreshMs: LIVE_REFRESH_MS });
   const markets = useApi<{ markets: Market[] }>('/markets');
   const list = dishes.data?.dishes ?? [];
+  const marketList = markets.data?.markets ?? [];
   // Counts in the labels must belong to the market chosen right now.
   const countsCurrent = String(dishes.data?.market_id ?? '') === market;
   const selected = dishId || (list[0] ? String(list.find((d) => d.total_stall_count > 1)?.dish_id ?? list[0].dish_id) : '');
@@ -232,55 +274,68 @@ export default function Compare() {
     setSp(next, { replace: true, preventScrollReset: true });
   };
 
+  const dishOptions: DropdownOption[] = list.map((d) => {
+    const count = countsCurrent ? stallCountLabel(d.stall_count, !!market) : '';
+    return {
+      value: String(d.dish_id),
+      label: d.dish_name,
+      sub: [categoryLabel(d.category), count].filter(Boolean).join(', '),
+      detail: count || undefined,
+      name: count ? `${d.dish_name}, ${count}` : d.dish_name,
+      thumb: hasOwnArt(d.illustration_key) ? posterUrl(d.illustration_key!) : categoryEmblemUrl(d.category),
+    };
+  });
+  if (selectedMissing) dishOptions.push({ value: selected, label: 'Selected dish (not listed right now)' });
+  const marketOptions: DropdownOption[] = [
+    { value: '', label: 'All markets', sub: listFormat.format(marketList.map((m) => short(m.name))), thumb: posterUrl('market-all') },
+    ...marketList.map((m) => ({ value: String(m.market_id), label: m.name, sub: m.district ?? undefined, thumb: marketArt(m) })),
+  ];
+  const tryAnotherMarket = () => {
+    const box = document.getElementById('cmp-market');
+    box?.focus();
+    box?.click();
+  };
+
   return (
     <div className="container-page">
-      <PageIntro eyebrow="Compare prices" title="Same dish, different stalls">
-        Pick a dish to line up every stall that sells it, with each stall’s own price. Counts follow the market you choose and refresh on their own
-        when stalls add or change a listing.
-      </PageIntro>
+      <PageIntro title="Same dish, different stalls">Pick a dish and a market. Every stall that sells it lines up with its own price, cheapest first.</PageIntro>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:max-w-3xl">
-        <div>
-          <label htmlFor="cmp-dish" className="field-label">
-            Dish
-          </label>
-          <select id="cmp-dish" className="input" value={selected} onChange={(e) => update('dish', e.target.value)} disabled={!list.length}>
-            {list.map((d) => (
-              <option key={d.dish_id} value={d.dish_id}>
-                {countsCurrent ? `${d.dish_name} (${stallCountLabel(d.stall_count, !!market)})` : d.dish_name}
-              </option>
-            ))}
-            {selectedMissing && <option value={selected}>Selected dish (not listed right now)</option>}
-          </select>
+      <div className="cmp-filters">
+        <div className="cmp-filter">
+          <Dropdown
+            id="cmp-dish"
+            label="Dish"
+            searchable
+            options={dishOptions}
+            value={selected}
+            onChange={(v) => update('dish', v)}
+            status={dishes.error && !dishes.data ? 'error' : dishes.data ? 'ready' : 'loading'}
+            emptyText="No dishes listed yet"
+            errorText="Couldn’t load dishes"
+            onRetry={dishes.reload}
+          />
         </div>
-        <div>
-          <label htmlFor="cmp-market" className="field-label">
-            Market scope
-          </label>
-          <select id="cmp-market" className="input" value={market} onChange={(e) => update('market', e.target.value)}>
-            <option value="">All markets</option>
-            {(markets.data?.markets ?? []).map((m) => (
-              <option key={m.market_id} value={m.market_id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
+        <div className="cmp-filter">
+          <Dropdown
+            id="cmp-market"
+            label="Market"
+            options={marketOptions}
+            value={market}
+            onChange={(v) => update('market', v)}
+            status={markets.error && !markets.data ? 'error' : markets.data ? 'ready' : 'loading'}
+            errorText="Couldn’t load markets"
+            onRetry={markets.reload}
+          />
         </div>
       </div>
 
-      <div className="max-w-4xl">
-        {dishes.error ? (
-          <ErrorState error={dishes.error} onRetry={dishes.reload} />
-        ) : selected ? (
-          <Receipt dishId={selected} market={market} onAllMarkets={() => update('market', '')} />
-        ) : (
-          <div className="mt-6 flex items-center gap-3 text-muted">
-            <ReceiptText aria-hidden="true" /> Loading dishes…
-          </div>
-        )}
-      </div>
+      {selected ? (
+        <Results key={`${selected}-${market}`} dishId={selected} market={market} onAllMarkets={() => update('market', '')} onTryMarket={tryAnotherMarket} />
+      ) : (
+        !dishes.error && <ResultsSkeleton />
+      )}
 
-      <BudgetFinder markets={markets.data?.markets ?? []} />
+      <BudgetFinder markets={marketList} />
     </div>
   );
 }

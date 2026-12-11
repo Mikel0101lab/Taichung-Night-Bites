@@ -99,6 +99,12 @@ publicRouter.get('/markets/:id/top-bites', async (req, res) => {
   res.json({ bites, moreToExplore: more, minReviews: MIN_REVIEWS_FOR_RANKING });
 });
 
+/** Home page "Top Rated Dishes" and "More to Explore": reviews pooled across every market. */
+publicRouter.get('/top-bites', async (_req, res) => {
+  const [bites, more] = await Promise.all([topRatedBites(), moreToExplore(undefined, 5)]);
+  res.json({ bites, moreToExplore: more, minReviews: MIN_REVIEWS_FOR_RANKING });
+});
+
 // Query A for all markets.
 publicRouter.get('/top-dishes', async (_req, res) => {
   res.json({ topDishes: await topDishesPerMarket(), minReviews: MIN_REVIEWS_FOR_RANKING });
@@ -328,7 +334,7 @@ publicRouter.get('/compare/dishes', async (req, res) => {
 publicRouter.get('/compare/dishes/:id', async (req, res) => {
   const id = idParam.parse(req.params.id);
   const { market } = marketScopeQuery.parse(req.query);
-  const dish = await selectOne(`SELECT dish_id, dish_name, category FROM Dish WHERE dish_id = ?`, [id]);
+  const dish = await selectOne(`SELECT dish_id, dish_name, category, description, illustration_key FROM Dish WHERE dish_id = ?`, [id]);
   if (!dish) throw notFound('Dish');
   res.json({ dish, market_id: market ?? null, ...(await compareDish(id, market)) });
 });

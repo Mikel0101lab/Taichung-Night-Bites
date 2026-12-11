@@ -23,7 +23,7 @@ const optionalMoney = z
   .optional()
   .transform((v) => (v === '' || v === undefined ? undefined : v));
 
-export const CATEGORIES = ['snack', 'side dish', 'main course', 'drink'] as const;
+export const CATEGORIES = ['snack', 'side dish', 'main course', 'drink', 'dessert'] as const;
 const categoryFilter = z.enum(CATEGORIES).optional().or(z.literal('').transform(() => undefined));
 
 const phone = z

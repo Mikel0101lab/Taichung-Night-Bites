@@ -71,7 +71,7 @@ INSERT INTO Dish (dish_id, dish_name, description, category, illustration_key) V
   (6, 'Scallion Pancake', 'Flaky layered wheat pancake with green onion, often with an egg.', 'snack', 'scallion-pancake'),
   (7, 'Pepper Bun', 'Baked bun with a peppery pork and green-onion filling, crusted with sesame.', 'snack', 'pepper-bun'),
   (8, 'Grilled Squid', 'Whole squid grilled over charcoal and brushed with a soy-chili glaze.', 'main course', 'grilled-squid'),
-  (9, 'Peanut Ice Cream Roll', 'Shaved peanut brittle and ice cream wrapped in a thin crepe with cilantro.', 'snack', 'peanut-ice-cream-roll'),
+  (9, 'Peanut Ice Cream Roll', 'Shaved peanut brittle and ice cream wrapped in a thin crepe with cilantro.', 'dessert', 'peanut-ice-cream-roll'),
   (10, 'Braised Pork Rice', 'Rice topped with soy-braised minced pork, often with a braised egg.', 'main course', 'braised-pork-rice'),
   (11, 'Sweet Potato Balls', 'Hollow fried sweet potato balls, crisp outside and chewy inside.', 'snack', 'sweet-potato-balls'),
   (12, 'Fried Shrimp Rolls', 'Shrimp and green onion wrapped and fried into crisp rolls.', 'side dish', 'shrimp-rolls'),

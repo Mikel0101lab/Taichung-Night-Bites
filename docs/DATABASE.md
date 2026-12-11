@@ -9,7 +9,7 @@ Files:
 - `database/queries.sql`: the three assignment queries, runnable in any MySQL client
 - `database/test-fixture.sql`: a tiny dataset with known answers, used by the automated tests
 - `apps/api/src/sql/queries.ts`: the same queries as the website runs them, with parameters
-- `database/migrations/`: additive upgrade migrations (owners, photos, budget cart, invitations, addresses); see section 7
+- `database/migrations/`: additive upgrade migrations (owners, photos, budget cart, invitations, addresses, the dessert category); see section 7
 - `database/test-fixture-upgrade.sql`: extra known-answer data for the upgrade tests
 
 Sections 1–6 describe the original eight tables, which the upgrade keeps. Section 7 lists the upgrade's new columns and five new tables.
@@ -221,7 +221,7 @@ Added by additive migrations in `database/migrations/` (run in order by `npm run
 | Table | Change |
 |---|---|
 | `Users` | `role` is now `ENUM('user','owner','admin')` |
-| `Dish` | `category` gains `'drink'` (beverages moved there by migration `002`); `illustration_key` picks the homepage cartoon |
+| `Dish` | `category` gains `'drink'` (beverages moved there by migration `002`) and `'dessert'` (migration `005`; migration `006` moves Mango Shaved Ice and Peanut Ice Cream Roll there, with no new rows); `illustration_key` picks the dish's cartoon poster |
 | `Market` | `address_zh` (Traditional Chinese street address); corrected street-area addresses, Tunghai moved to Longjing District (migration `002`) |
 | `Stall` | `owner_user_id` → `Users`, `status ENUM('draft','pending','approved','rejected','suspended')`, `description`, public `public_phone`/`public_email`, private `applicant_name`/`applicant_phone`, `decision_reason`, `decided_by`, `decided_at`, `submitted_at` |
 | `Menu_Item` | `display_name`, `description`, `status ENUM('draft','published','archived')`, `is_available` (FALSE = sold out), `illustration_key`, `updated_at` |
@@ -248,4 +248,4 @@ Every cart write runs in a transaction that locks the user's `Budget_Cart` row (
 
 ### Top-rated bites
 
-`GET /api/markets/:id/top-bites` pools every public review of a dish across the market's public stalls, keeps dishes with at least 3 reviews, and ranks them by average rating with `DENSE_RANK()`, so equal averages share a rank (display order then uses review count and name). Prices are averaged in a separate subquery, so reviews never multiply price rows. Dishes under the threshold are returned separately as "More to explore". Query A (`/api/top-dishes`, first place with all ties) is unchanged.
+`GET /api/markets/:id/top-bites` pools every public review of a dish across the market's public stalls, keeps dishes with at least 3 reviews, and ranks them by average rating with `DENSE_RANK()`, so equal averages share a rank (display order then uses review count and name). Prices are averaged in a separate subquery, so reviews never multiply price rows. Dishes under the threshold are returned separately as "More to explore". Query A (`/api/top-dishes`, first place with all ties) is unchanged. `GET /api/top-bites` runs the same ranking across all three markets for the Home page (the market filter is optional in `topRatedBites()` and `moreToExplore()`): Home shows the top 10, then five more to explore (dishes under 3 reviews first, then the next ranked dishes).

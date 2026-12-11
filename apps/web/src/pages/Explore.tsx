@@ -1,288 +1,196 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Info, SlidersHorizontal, X } from 'lucide-react';
-import { DishCard } from '../components/DishCard';
-import { CardGridSkeleton, EmptyState, ErrorState, PageIntro, Pagination } from '../components/ui';
-import { qs } from '../lib/api';
+import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { PosterCard } from '../components/PosterCard';
+import { CategoryPicker } from '../components/CategoryPicker';
+import { MarketPicker } from '../components/MarketCards';
+import { IngredientRail } from '../components/IngredientRail';
+import { EmptyState, ErrorState, Pagination, Reveal, Skeleton } from '../components/ui';
 import { useApi } from '../lib/useApi';
-import { CATEGORIES, type ExploreDish, type Ingredient, type Market } from '../lib/types';
-import { categoryLabel, plural } from '../lib/format';
+import { SORTS, useExploreState } from '../lib/useExploreState';
+import { plural } from '../lib/format';
+import type { ExploreDish, Ingredient, Market } from '../lib/types';
 
-interface Filters {
-  q: string;
-  market: string;
-  category: string;
-  min: string;
-  max: string;
-  exclude: string[]; // ingredient ids
-  sort: string;
-}
-
-const DEFAULTS: Filters = { q: '', market: '', category: '', min: '', max: '', exclude: [], sort: 'rating' };
-const SORTS = [
-  { value: 'rating', label: 'Highest rated' },
-  { value: 'price_asc', label: 'Average price: low to high' },
-  { value: 'price_desc', label: 'Average price: high to low' },
-  { value: 'name', label: 'Name (A–Z)' },
-];
-
-function readFilters(sp: URLSearchParams): Filters {
-  return {
-    q: sp.get('q') ?? '',
-    market: sp.get('market') ?? '',
-    category: sp.get('category') ?? '',
-    min: sp.get('min') ?? '',
-    max: sp.get('max') ?? '',
-    exclude: (sp.get('exclude') ?? '').split(',').filter(Boolean),
-    sort: sp.get('sort') ?? 'rating',
-  };
-}
-
-function FilterControls({
-  value,
-  onChange,
-  markets,
-  ingredients,
-  peanutId,
-  idPrefix,
-}: {
-  value: Filters;
-  onChange: (f: Filters) => void;
-  markets: Market[];
-  ingredients: Ingredient[];
-  peanutId: string | null;
-  idPrefix: string;
-}) {
-  const set = (patch: Partial<Filters>) => onChange({ ...value, ...patch });
-  const toggleExclude = (id: string) =>
-    set({ exclude: value.exclude.includes(id) ? value.exclude.filter((x) => x !== id) : [...value.exclude, id] });
-  const otherIngredients = ingredients.filter((i) => String(i.ingredient_id) !== peanutId);
-
+function Toolbar({ s }: { s: ReturnType<typeof useExploreState> }) {
   return (
-    <div className="space-y-6">
-      <div>
-        <label className="field-label" htmlFor={`${idPrefix}-market`}>
-          Market
-        </label>
-        <select id={`${idPrefix}-market`} className="input" value={value.market} onChange={(e) => set({ market: e.target.value })}>
-          <option value="">All markets</option>
-          {markets.map((m) => (
-            <option key={m.market_id} value={m.market_id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <fieldset>
-        <legend className="field-label">Category</legend>
-        <div className="flex flex-wrap gap-2">
-          {['', ...CATEGORIES].map((c) => (
-            <label key={c || 'all'} className="cursor-pointer">
-              <input type="radio" name={`${idPrefix}-category`} className="peer sr-only" checked={value.category === c} onChange={() => set({ category: c })} />
-              <span className="inline-flex min-h-10 items-center rounded-full border border-line bg-surface px-3.5 text-sm font-semibold transition-colors peer-checked:border-accent peer-checked:bg-accent peer-checked:text-on-accent peer-focus-visible:outline-3 peer-focus-visible:outline-accent">
-                {c ? categoryLabel(c) : 'All'}
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend className="field-label">Average price (NT$)</legend>
+    <div className="card flex flex-col gap-3 rounded-[24px] p-2.5 md:flex-row md:flex-wrap md:items-end lg:flex-nowrap" role="search" aria-label="Search and price">
+      <label className="flex-1 md:basis-full lg:basis-0">
+        <span className="sr-only">Search dishes, descriptions, or stall names</span>
+        <span className="relative block">
+          <Search className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" size={19} aria-hidden="true" />
+          <input
+            type="search"
+            maxLength={80}
+            className="input !rounded-full pl-11"
+            placeholder="Search dishes, descriptions, or stall names"
+            value={s.query}
+            onChange={(e) => s.setQuery(e.target.value)}
+          />
+        </span>
+      </label>
+      <fieldset className="md:w-[300px]" aria-describedby="avg-help">
+        <legend className="sr-only">Average price (NT$)</legend>
         <div className="flex items-center gap-2">
+          <span className="pl-2 text-sm font-semibold whitespace-nowrap text-muted">Average NT$</span>
           <label className="flex-1">
             <span className="sr-only">Minimum average price</span>
-            <input className="input tabular" inputMode="numeric" type="number" min={0} placeholder="Min" value={value.min} onChange={(e) => set({ min: e.target.value })} />
+            <input
+              className="input tabular !rounded-full"
+              inputMode="numeric"
+              type="number"
+              min={0}
+              max={100000}
+              placeholder="Min"
+              value={s.min}
+              onChange={(e) => s.setMin(e.target.value)}
+            />
           </label>
           <span aria-hidden="true">–</span>
           <label className="flex-1">
             <span className="sr-only">Maximum average price</span>
-            <input className="input tabular" inputMode="numeric" type="number" min={0} placeholder="Max" value={value.max} onChange={(e) => set({ max: e.target.value })} />
+            <input
+              className="input tabular !rounded-full"
+              inputMode="numeric"
+              type="number"
+              min={0}
+              max={100000}
+              placeholder="Max"
+              value={s.max}
+              onChange={(e) => s.setMax(e.target.value)}
+            />
           </label>
         </div>
-        <p className="mt-1.5 text-xs text-muted">Inclusive. Uses the dish’s average across stalls in the selected market.</p>
       </fieldset>
-
-      <fieldset>
-        <legend className="field-label">Ingredients</legend>
-        {peanutId && (
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-line bg-surface px-3">
-            <input type="checkbox" className="h-5 w-5 accent-[var(--tnb-accent)]" checked={value.exclude.includes(peanutId)} onChange={() => toggleExclude(peanutId)} />
-            <span className="font-semibold">No peanuts listed</span>
-          </label>
-        )}
-        <details className="mt-2 group">
-          <summary className="cursor-pointer py-2 text-sm font-semibold text-accent">Exclude other ingredients</summary>
-          <div className="mt-1 grid max-h-56 grid-cols-2 gap-1 overflow-auto pr-1">
-            {otherIngredients.map((i) => (
-              <label key={i.ingredient_id} className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-                <input type="checkbox" className="h-4 w-4 accent-[var(--tnb-accent)]" checked={value.exclude.includes(String(i.ingredient_id))} onChange={() => toggleExclude(String(i.ingredient_id))} />
-                <span>{i.ingredient_name}</span>
-              </label>
-            ))}
-          </div>
-        </details>
-        {value.exclude.length > 0 && (
-          <p className="mt-2 flex gap-1.5 rounded-lg bg-raised p-2.5 text-xs text-muted">
-            <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-            Based on each dish’s recorded ingredients. Recipes may vary by stall — always check with the seller. Dishes with unknown ingredients are hidden.
-          </p>
-        )}
-      </fieldset>
+      <label className="flex items-center gap-2 md:w-64">
+        <span className="pl-2 text-sm font-semibold whitespace-nowrap text-muted">Sort by</span>
+        <select className="input !rounded-full" value={s.applied.sort} onChange={(e) => s.set({ sort: e.target.value })}>
+          {SORTS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </label>
     </div>
   );
 }
 
 export default function Explore() {
-  const [sp, setSp] = useSearchParams();
-  const applied = useMemo(() => readFilters(sp), [sp]);
-  const page = Math.max(1, Number(sp.get('page') ?? 1) || 1);
-
   const markets = useApi<{ markets: Market[] }>('/markets');
   const ingredients = useApi<{ ingredients: Ingredient[] }>('/ingredients');
+  const marketList = markets.data?.markets ?? [];
+  const s = useExploreState(markets.data?.markets);
+  const result = useApi<{ dishes: ExploreDish[]; total: number; page: number; pageSize: number }>(s.path);
   const peanut = ingredients.data?.ingredients.find((i) => i.ingredient_name === 'peanut');
   const peanutId = peanut ? String(peanut.ingredient_id) : null;
-
-  const path = `/dishes${qs({
-    q: applied.q,
-    market: applied.market,
-    category: applied.category,
-    min: applied.min,
-    max: applied.max,
-    exclude: applied.exclude.join(','),
-    sort: applied.sort,
-    page,
-  })}`;
-  const result = useApi<{ dishes: ExploreDish[]; total: number; page: number; pageSize: number }>(path);
-
-  const apply = (f: Filters, nextPage = 1) => {
-    const next = new URLSearchParams();
-    if (f.q.trim()) next.set('q', f.q.trim());
-    if (f.market) next.set('market', f.market);
-    if (f.category) next.set('category', f.category);
-    if (f.min) next.set('min', f.min);
-    if (f.max) next.set('max', f.max);
-    if (f.exclude.length) next.set('exclude', f.exclude.join(','));
-    if (f.sort !== 'rating') next.set('sort', f.sort);
-    if (nextPage > 1) next.set('page', String(nextPage));
-    setSp(next);
-  };
-
-  // Search box: debounced, keeps typing smooth.
-  const [query, setQuery] = useState(applied.q);
-  useEffect(() => setQuery(applied.q), [applied.q]);
-  useEffect(() => {
-    if (query === applied.q) return;
-    const t = window.setTimeout(() => apply({ ...applied, q: query }), 300);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
-
-  // Mobile drawer edits a DRAFT; only Apply changes the URL.
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [draft, setDraft] = useState<Filters>(applied);
-  useEffect(() => {
-    if (drawerOpen) setDraft(applied);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drawerOpen]);
-
-  const marketList = markets.data?.markets ?? [];
-  const marketName = marketList.find((m) => String(m.market_id) === applied.market)?.name;
+  const marketName = marketList.find((m) => String(m.market_id) === s.applied.market)?.name;
   const scopeLabel = marketName ? marketName.replace(' Night Market', '') : 'all markets';
-  const activeCount = [applied.market, applied.category, applied.min, applied.max].filter(Boolean).length + applied.exclude.length;
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const data = result.data;
 
-  return (
-    <div className="container-page">
-      <PageIntro eyebrow="Explore food" title="What are you hungry for?">
-        One card per dish. Prices and ratings are calculated from the stalls in the market you choose.
-      </PageIntro>
+  const rail = (headingId: string) => (
+    <IngredientRail
+      ingredients={ingredients.data?.ingredients ?? []}
+      exclude={s.applied.exclude}
+      onToggle={s.toggleExclude}
+      onClear={() => s.set({ exclude: [] })}
+      peanutId={peanutId}
+      headingId={headingId}
+    />
+  );
 
-      <div className="sticky top-[72px] z-30 -mx-4 border-b border-line bg-canvas/95 px-4 py-3 backdrop-blur-md md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <label className="flex-1">
-            <span className="sr-only">Search dishes, descriptions, or stall names</span>
-            <input
-              type="search"
-              className="input"
-              placeholder="Search dishes, descriptions, or stall names"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-          <div className="flex gap-2">
-            <label className="flex-1 sm:w-64">
-              <span className="sr-only">Sort by</span>
-              <select className="input" value={applied.sort} onChange={(e) => apply({ ...applied, sort: e.target.value })}>
-                {SORTS.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button className="btn btn-secondary lg:hidden" onClick={() => setDrawerOpen(true)} aria-haspopup="dialog">
-              <SlidersHorizontal size={18} aria-hidden="true" /> Filters{activeCount ? ` (${activeCount})` : ''}
-            </button>
+  return (
+    <div className="container-wide pb-6">
+      <header className="pt-10 pb-6 md:pt-14">
+        <h1 data-page-heading tabIndex={-1} className="section-title !text-[clamp(2.3rem,4vw,3.4rem)]">
+          What are you hungry for?
+        </h1>
+        <p className="mt-3 max-w-2xl text-[1.02rem] text-muted">One card per dish. Prices and ratings come from the stalls in the market you choose.</p>
+      </header>
+
+      <Toolbar s={s} />
+      <p id="avg-help" className="mt-2 px-2 text-xs text-muted">
+        Average price is the mean of the stall prices for a dish in the selected market. Both ends are included.
+      </p>
+
+      <section className="mt-7" aria-label="Choose a market">
+        {markets.error ? (
+          <ErrorState error={markets.error} onRetry={markets.reload} title="Markets could not load" />
+        ) : !markets.data ? (
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-[136px] rounded-[20px]" />
+            ))}
           </div>
-        </div>
+        ) : (
+          <MarketPicker markets={marketList} selected={s.applied.market} onSelect={(market) => s.set({ market })} />
+        )}
+      </section>
+
+      <div className="mt-8">
+        <CategoryPicker mode="radio" value={s.applied.category} onChange={(category) => s.set({ category })} name="explore-category" />
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[280px_1fr]">
-        <aside className="hidden lg:block" aria-label="Filters">
-          <div className="card sticky top-24 p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-sans text-base font-bold">Filters</h2>
-              {activeCount > 0 && (
-                <button className="text-sm font-semibold text-accent hover:underline" onClick={() => apply({ ...DEFAULTS, q: applied.q, sort: applied.sort })}>
-                  Reset
-                </button>
-              )}
-            </div>
-            <FilterControls value={applied} onChange={(f) => apply(f)} markets={marketList} ingredients={ingredients.data?.ingredients ?? []} peanutId={peanutId} idPrefix="desk" />
-          </div>
+      <div className="mt-8 grid items-start gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <aside className="rail sticky hidden p-5 lg:block" style={{ top: 'calc(var(--header-h) + 16px)' }} aria-labelledby="rail-title">
+          {rail('rail-title')}
         </aside>
 
         <section aria-labelledby="results-title">
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 id="results-title" className="font-sans text-base font-semibold" aria-live="polite">
-              {result.loading && !data ? 'Loading dishes…' : data ? `${plural(data.total, 'dish', 'dishes')} · ${scopeLabel}` : ''}
+              {result.loading && !data ? 'Loading dishes…' : data ? `${plural(data.total, 'dish', 'dishes')} in ${scopeLabel}` : ''}
             </h2>
-            <p className="text-sm text-muted">Rating = all reviews of this dish at stalls in {scopeLabel}.</p>
+            <button className="btn btn-secondary btn-sm lg:hidden" onClick={() => setDrawerOpen(true)} aria-haspopup="dialog">
+              <SlidersHorizontal size={17} aria-hidden="true" /> Leave out{s.applied.exclude.length ? ` (${s.applied.exclude.length})` : ''}
+            </button>
           </div>
 
           {result.error ? (
             <ErrorState error={result.error} onRetry={result.reload} title="Dishes could not load" />
           ) : !data ? (
-            <CardGridSkeleton />
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5" role="status" aria-label="Loading dishes">
+              {Array.from({ length: 10 }, (_, i) => (
+                <Skeleton key={i} className="aspect-[4/5] rounded-[20px]" />
+              ))}
+            </div>
           ) : data.dishes.length === 0 ? (
             <EmptyState
-              title={page > 1 && data.total === 0 ? 'This page is empty' : 'No dishes match these filters'}
+              title={s.page > 1 && data.total === 0 ? 'This page is empty' : 'No dishes match these filters'}
               action={
-                <button className="btn btn-primary" onClick={() => apply({ ...DEFAULTS })}>
+                <button className="btn btn-primary" onClick={s.clearAll}>
                   Clear all filters
                 </button>
               }
             >
-              Try a wider price range, another market, or fewer excluded ingredients.
+              Try a wider price range, another market or category, or fewer ingredients to leave out.
             </EmptyState>
           ) : (
-            <div
+            <ul
               key={data.dishes.map((d) => d.dish_id).join('-')}
-              className={`anim-results grid gap-5 sm:grid-cols-2 xl:grid-cols-3 ${result.loading ? 'opacity-60 transition-opacity' : ''}`}
+              className={`anim-results grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5 ${result.loading ? 'opacity-60 transition-opacity' : ''}`}
               aria-busy={result.loading}
+              aria-label={`Dishes in ${scopeLabel}`}
             >
-              {data.dishes.map((d) => (
-                <DishCard key={d.dish_id} dish={d} scopeLabel={scopeLabel} marketId={applied.market ? Number(applied.market) : undefined} />
+              {data.dishes.map((d, i) => (
+                <li key={d.dish_id}>
+                  <Reveal delay={(i % 5) * 0.04} className="h-full">
+                    <PosterCard
+                      dish={d}
+                      to={`/dishes/${d.dish_id}${s.applied.market ? `?market=${s.applied.market}` : ''}`}
+                      price={d.avg_price}
+                      priceKind="avg"
+                      note={d.matched_stalls?.length ? `Matched stall: ${d.matched_stalls.join(', ')}` : undefined}
+                    />
+                  </Reveal>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
-          {data && <Pagination page={page} total={data.total} pageSize={data.pageSize} onPage={(p) => apply(applied, p)} />}
+          {data && <Pagination page={s.page} total={data.total} pageSize={data.pageSize} onPage={s.setPage} />}
           <p className="mt-10 text-sm text-muted">
-            <strong className="text-fg">Average price</strong> is the mean of the stall prices for a dish in scope. <strong className="text-fg">Price range</strong>{' '}
-            runs from the cheapest (“from” price) to the most expensive stall. Open a dish to see each stall’s own price.
+            <strong className="text-fg">Average price</strong> is the mean of the stall prices for a dish in scope. Open a dish to see each stall’s own
+            price, range, and reviews.
           </p>
         </section>
       </div>
@@ -291,30 +199,19 @@ export default function Explore() {
         <Dialog.Portal>
           <Dialog.Overlay className="overlay fixed inset-0 z-50 bg-night/50" />
           <Dialog.Content className="sheet-bottom fixed inset-x-0 bottom-0 z-50 flex max-h-[88vh] flex-col rounded-t-[24px] bg-canvas">
-          <div className="flex items-center justify-between border-b border-line px-5 py-3">
-            <Dialog.Title className="text-2xl font-bold">Filters</Dialog.Title>
-            <Dialog.Close className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-raised" aria-label="Close filters">
-              <X size={20} />
-            </Dialog.Close>
-          </div>
-          <Dialog.Description className="sr-only">Changes apply when you press Apply.</Dialog.Description>
-          <div className="overflow-y-auto px-5 py-5">
-            <FilterControls value={draft} onChange={setDraft} markets={marketList} ingredients={ingredients.data?.ingredients ?? []} peanutId={peanutId} idPrefix="drawer" />
-          </div>
-          <div className="safe-bottom flex gap-3 border-t border-line px-5 pt-3">
-            <button className="btn btn-secondary flex-1" onClick={() => setDraft({ ...DEFAULTS, q: applied.q, sort: applied.sort })}>
-              Reset
-            </button>
-            <button
-              className="btn btn-primary flex-[2]"
-              onClick={() => {
-                apply(draft);
-                setDrawerOpen(false);
-              }}
-            >
-              Apply filters
-            </button>
-          </div>
+            <div className="flex items-center justify-between border-b border-line px-5 py-3">
+              <Dialog.Title className="text-2xl font-semibold">Ingredients</Dialog.Title>
+              <Dialog.Close className="icon-btn" aria-label="Close ingredients">
+                <X size={20} />
+              </Dialog.Close>
+            </div>
+            <Dialog.Description className="sr-only">Pressed ingredients hide dishes that list them. Changes apply at once.</Dialog.Description>
+            <div className="overflow-y-auto px-5 py-5">{rail('drawer-rail-title')}</div>
+            <div className="safe-bottom border-t border-line px-5 pt-3">
+              <button className="btn btn-primary w-full" onClick={() => setDrawerOpen(false)}>
+                Show {data ? plural(data.total, 'dish', 'dishes') : 'dishes'}
+              </button>
+            </div>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>

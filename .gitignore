@@ -12,3 +12,6 @@ Thumbs.db
 .claude/
 .local/
 uploads/
+
+# Design handoff: plans, mockups, screenshots and the branded original hero photo (round 2, D21). Kept locally, never committed.
+handoff/

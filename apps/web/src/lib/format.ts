@@ -15,6 +15,12 @@ export function plural(n: number, one: string, many = `${one}s`) {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+/** "1 stall", "2 stalls", or the empty wording for a market with none (Compare). */
+export function stallCountLabel(n: number, inMarket: boolean) {
+  if (n === 0) return inMarket ? 'No stalls in this market' : 'No stalls';
+  return plural(n, 'stall');
+}
+
 /** DATETIME values are stored in UTC as "YYYY-MM-DD HH:MM:SS". */
 export function formatDate(utc: string): string {
   const d = new Date(utc.replace(' ', 'T') + 'Z');

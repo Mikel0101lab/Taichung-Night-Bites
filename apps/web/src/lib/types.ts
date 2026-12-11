@@ -1,5 +1,5 @@
-export type Category = 'snack' | 'side dish' | 'main course' | 'drink';
-export const CATEGORIES: Category[] = ['snack', 'side dish', 'main course', 'drink'];
+export type Category = 'snack' | 'side dish' | 'main course' | 'drink' | 'dessert';
+export const CATEGORIES: Category[] = ['snack', 'side dish', 'main course', 'drink', 'dessert'];
 
 export type Role = 'user' | 'owner' | 'admin';
 
@@ -69,6 +69,11 @@ export interface RatedBite {
   ref_photo?: string | null;
   ref_credit?: string | null;
   photo_stall: string | null;
+  description?: string | null;
+  /** Ranked dishes only (GET /api/top-bites): the Top 10 story panel. */
+  ingredients?: string[];
+  stall_count?: number;
+  market_names?: string[];
 }
 
 export interface ExploreDish {

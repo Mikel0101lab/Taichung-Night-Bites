@@ -44,7 +44,7 @@ NEW_DISHES = [
      ["beef", "egg", "wheat flour", "black pepper"]),
     ("Spicy Hot Pot", "A small individual mala hot pot with tofu, vegetables, and sliced meat in a numbing chili broth.", "main course",
      ["tofu", "chili", "pork", "cabbage"]),
-    ("Mango Shaved Ice", "Fluffy shaved ice piled with fresh mango, mango syrup, and condensed milk.", "snack",
+    ("Mango Shaved Ice", "Fluffy shaved ice piled with fresh mango, mango syrup, and condensed milk.", "dessert",
      ["mango", "milk", "sugar"]),
     ("Pan-fried Buns", "Juicy pork and cabbage buns pan-fried until the bottoms are crisp, finished with sesame and green onion.", "snack",
      ["pork", "wheat flour", "cabbage", "sesame", "green onion"]),
@@ -58,6 +58,19 @@ NEW_DISHES = [
      ["green tea", "passion fruit", "sugar"]),
 ]
 NEW_INGREDIENTS = [("beef", 0), ("black pepper", 0), ("mango", 0), ("green tea", 0), ("passion fruit", 0)]
+
+# Stable keys for the cartoon poster of each new dish (apps/web/src/components/DishArt.tsx).
+ILLUSTRATION_KEYS = {
+    "Beef Noodle Soup": "beef-noodle-soup",
+    "Night Market Steak": "night-market-steak",
+    "Spicy Hot Pot": "spicy-hot-pot",
+    "Mango Shaved Ice": "mango-shaved-ice",
+    "Pan-fried Buns": "pan-fried-buns",
+    "Xiaolongbao": "xiaolongbao",
+    "Grilled Taiwanese Sausage": "grilled-sausage",
+    "Fried Squid": "fried-squid",
+    "Passion Fruit Green Tea": "passion-fruit-tea",
+}
 
 # Search aliases (English variants, romanisation, Chinese). Suggestions only.
 ALIASES = {
@@ -278,6 +291,10 @@ w("-- Search aliases: only filled in where none were set.")
 for name, aliases in ALIASES.items():
     assert len(aliases) <= 300, name
     w(f"UPDATE Dish SET aliases = {q(aliases)} WHERE dish_name = {q(name)} AND (aliases IS NULL OR aliases = '');")
+w("")
+w("-- Poster artwork keys for the dishes added here: only filled in where none were set.")
+for name, key in ILLUSTRATION_KEYS.items():
+    w(f"UPDATE Dish SET illustration_key = {q(key)} WHERE dish_name = {q(name)} AND illustration_key IS NULL;")
 w("")
 
 w("-- Approved, admin-managed stalls (no owner account).")

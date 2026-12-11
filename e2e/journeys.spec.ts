@@ -20,7 +20,7 @@ async function registerUser(page: Page, tag: string) {
 test('guest can browse, filter, compare, and read reviews', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Find your next favorite bite');
-  await expect(page.getByRole('heading', { name: 'Top-rated bites' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Top Rated Dishes' })).toBeVisible();
 
   await page.goto('/explore?market=2&exclude=1');
   await expect(page.locator('#results-title')).toContainText('Fengjia');
@@ -115,6 +115,9 @@ test('snack plan keeps the budget arithmetic from the brief', async ({ page }) =
     await expect(page.getByRole('status').filter({ hasText: `${left} left` })).toBeVisible();
   };
   await add(7, 'NT$80'); // Braised Pork Noodles, NT$120
+  // Outside Compare, "Add to plan" keeps adding portions and shows the count (Compare contract, item 12).
+  await expect(page.getByRole('link', { name: 'In plan ×1' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /Add .* to your snack plan/ }).first()).toHaveText(/Add to plan/);
   await add(37, 'NT$30'); // Pepper Bun, NT$50
   await add(34, 'NT$0'); // Taiwanese Pickled Cabbage, NT$30
 
@@ -194,8 +197,8 @@ test.describe('reduced motion', () => {
   });
 });
 
-test.describe('Update 2 look', () => {
-  test('beige and white palette in light theme, warm dark palette in dark theme', async ({ page }) => {
+test.describe('Night Market Editorial look', () => {
+  test('cream and white palette in light theme, warm dark palette in dark theme', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.addInitScript(() => localStorage.removeItem('tnb-theme'));
     await page.goto('/explore');
@@ -207,24 +210,25 @@ test.describe('Update 2 look', () => {
         return { page: body === 'rgba(0, 0, 0, 0)' ? html : body, card: card ? getComputedStyle(card).backgroundColor : null };
       });
     await expect(page.locator('.card').filter({ visible: true }).first()).toBeVisible();
-    expect(await colours()).toEqual({ page: 'rgb(245, 239, 230)', card: 'rgb(255, 255, 255)' });
+    expect(await colours()).toEqual({ page: 'rgb(247, 239, 227)', card: 'rgb(255, 255, 255)' });
     await page.getByRole('button', { name: 'Dark theme' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect.poll(colours).toEqual({ page: 'rgb(27, 24, 21)', card: 'rgb(36, 32, 28)' });
+    await expect.poll(colours).toEqual({ page: 'rgb(31, 25, 22)', card: 'rgb(43, 35, 31)' });
   });
 
-  test('hero and sign-in panel use the illustrations, with real HTML text on top', async ({ page, isMobile }) => {
+  // Round 2: the Home hero is the fried chicken photo (brand print removed); the sign-in panel keeps its illustration.
+  test('hero photo and sign-in panel illustration load, with real HTML text on top', async ({ page, isMobile }) => {
     await page.goto('/');
     const hero = page.locator('img.anim-hero-art');
-    await expect(hero).toHaveAttribute('src', /night-market-hero/);
-    expect(await hero.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect(hero).toHaveAttribute('src', /\/images\/hero\/chicken-cutout\.webp/);
+    await expect.poll(() => hero.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Find your next favorite bite');
     await page.goto('/account');
     // The side panel belongs to the wide sign-in layout; phones get the form alone.
     test.skip(isMobile, 'The sign-in illustration panel is shown from 1024px up.');
     const panel = page.locator('img[src*="night-market-review-panel"]');
     await expect(panel).toBeVisible();
-    expect(await panel.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect.poll(() => panel.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
     await expect(page.getByText('so the next newcomer knows where to queue')).toBeVisible();
   });
 
@@ -240,7 +244,7 @@ test.describe('Update 2 look', () => {
     await expect(figure.getByRole('link', { name: /Source/ })).toHaveAttribute('href', /commons\.wikimedia\.org/);
     const img = figure.locator('img');
     await expect(img).toHaveAttribute('src', new RegExp(`/images/dishes/${offer.ref_photo}-1200\\.webp`));
-    expect(await img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
   });
 
   test('the account type is called Stall Owner, never Store owner', async ({ page }) => {

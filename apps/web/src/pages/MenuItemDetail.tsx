@@ -279,7 +279,7 @@ export default function MenuItemDetail() {
     <div className="container-page">
       <Breadcrumbs
         items={[
-          { label: item.market_name, to: `/markets/${item.market_id}` },
+          { label: item.market_name, to: `/explore?market=${item.market_id}` },
           { label: item.stall_name, to: `/stalls/${item.stall_id}` },
           { label: item.item_name },
         ]}
@@ -314,7 +314,7 @@ export default function MenuItemDetail() {
               {item.stall_name}
             </Link>{' '}
             ·{' '}
-            <Link className="link" to={`/markets/${item.market_id}`}>
+            <Link className="link" to={`/explore?market=${item.market_id}`}>
               {item.market_name}
             </Link>
             {item.location_note ? ` · ${item.location_note}` : ''}

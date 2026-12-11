@@ -39,7 +39,7 @@ INSERT INTO Dish_Ingredient (dish_id, ingredient_id) SELECT d.dish_id, i.ingredi
 INSERT INTO Dish_Ingredient (dish_id, ingredient_id) SELECT d.dish_id, i.ingredient_id FROM Dish d JOIN Ingredient i ON i.ingredient_name = 'chili' WHERE d.dish_name = 'Spicy Hot Pot' AND NOT EXISTS (SELECT 1 FROM Dish_Ingredient x WHERE x.dish_id = d.dish_id AND x.ingredient_id = i.ingredient_id);
 INSERT INTO Dish_Ingredient (dish_id, ingredient_id) SELECT d.dish_id, i.ingredient_id FROM Dish d JOIN Ingredient i ON i.ingredient_name = 'pork' WHERE d.dish_name = 'Spicy Hot Pot' AND NOT EXISTS (SELECT 1 FROM Dish_Ingredient x WHERE x.dish_id = d.dish_id AND x.ingredient_id = i.ingredient_id);
 INSERT INTO Dish_Ingredient (dish_id, ingredient_id) SELECT d.dish_id, i.ingredient_id FROM Dish d JOIN Ingredient i ON i.ingredient_name = 'cabbage' WHERE d.dish_name = 'Spicy Hot Pot' AND NOT EXISTS (SELECT 1 FROM Dish_Ingredient x WHERE x.dish_id = d.dish_id AND x.ingredient_id = i.ingredient_id);
-INSERT INTO Dish (dish_name, description, category) SELECT 'Mango Shaved Ice', 'Fluffy shaved ice piled with fresh mango, mango syrup, and condensed milk.', 'snack' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM Dish WHERE dish_name = 'Mango Shaved Ice');
+INSERT INTO Dish (dish_name, description, category) SELECT 'Mango Shaved Ice', 'Fluffy shaved ice piled with fresh mango, mango syrup, and condensed milk.', 'dessert' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM Dish WHERE dish_name = 'Mango Shaved Ice');
 INSERT INTO Dish_Ingredient (dish_id, ingredient_id) SELECT d.dish_id, i.ingredient_id FROM Dish d JOIN Ingredient i ON i.ingredient_name = 'mango' WHERE d.dish_name = 'Mango Shaved Ice' AND NOT EXISTS (SELECT 1 FROM Dish_Ingredient x WHERE x.dish_id = d.dish_id AND x.ingredient_id = i.ingredient_id);
 INSERT INTO Dish_Ingredient (dish_id, ingredient_id) SELECT d.dish_id, i.ingredient_id FROM Dish d JOIN Ingredient i ON i.ingredient_name = 'milk' WHERE d.dish_name = 'Mango Shaved Ice' AND NOT EXISTS (SELECT 1 FROM Dish_Ingredient x WHERE x.dish_id = d.dish_id AND x.ingredient_id = i.ingredient_id);
 INSERT INTO Dish_Ingredient (dish_id, ingredient_id) SELECT d.dish_id, i.ingredient_id FROM Dish d JOIN Ingredient i ON i.ingredient_name = 'sugar' WHERE d.dish_name = 'Mango Shaved Ice' AND NOT EXISTS (SELECT 1 FROM Dish_Ingredient x WHERE x.dish_id = d.dish_id AND x.ingredient_id = i.ingredient_id);
@@ -98,6 +98,17 @@ UPDATE Dish SET aliases = 'soup dumplings, xiao long bao, XLB, 小籠包' WHERE 
 UPDATE Dish SET aliases = 'Taiwanese sausage, xiang chang, 香腸, 烤香腸' WHERE dish_name = 'Grilled Taiwanese Sausage' AND (aliases IS NULL OR aliases = '');
 UPDATE Dish SET aliases = 'crispy squid, fried cuttlefish, 炸魷魚, 炸花枝' WHERE dish_name = 'Fried Squid' AND (aliases IS NULL OR aliases = '');
 UPDATE Dish SET aliases = 'passion fruit tea, bai xiang lu cha, 百香綠茶' WHERE dish_name = 'Passion Fruit Green Tea' AND (aliases IS NULL OR aliases = '');
+
+-- Poster artwork keys for the dishes added here: only filled in where none were set.
+UPDATE Dish SET illustration_key = 'beef-noodle-soup' WHERE dish_name = 'Beef Noodle Soup' AND illustration_key IS NULL;
+UPDATE Dish SET illustration_key = 'night-market-steak' WHERE dish_name = 'Night Market Steak' AND illustration_key IS NULL;
+UPDATE Dish SET illustration_key = 'spicy-hot-pot' WHERE dish_name = 'Spicy Hot Pot' AND illustration_key IS NULL;
+UPDATE Dish SET illustration_key = 'mango-shaved-ice' WHERE dish_name = 'Mango Shaved Ice' AND illustration_key IS NULL;
+UPDATE Dish SET illustration_key = 'pan-fried-buns' WHERE dish_name = 'Pan-fried Buns' AND illustration_key IS NULL;
+UPDATE Dish SET illustration_key = 'xiaolongbao' WHERE dish_name = 'Xiaolongbao' AND illustration_key IS NULL;
+UPDATE Dish SET illustration_key = 'grilled-sausage' WHERE dish_name = 'Grilled Taiwanese Sausage' AND illustration_key IS NULL;
+UPDATE Dish SET illustration_key = 'fried-squid' WHERE dish_name = 'Fried Squid' AND illustration_key IS NULL;
+UPDATE Dish SET illustration_key = 'passion-fruit-tea' WHERE dish_name = 'Passion Fruit Green Tea' AND illustration_key IS NULL;
 
 -- Approved, admin-managed stalls (no owner account).
 INSERT INTO Stall (market_id, owner_user_id, stall_name, location_note, status, description, decided_by, decided_at, submitted_at)
