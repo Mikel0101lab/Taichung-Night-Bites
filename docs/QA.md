@@ -2,6 +2,103 @@
 
 This file records only checks that were actually run, on 9 December 2026, on Windows 11 with Node 20.19.6. The database was **MariaDB 10.4 from XAMPP**, not MySQL 8.4. The Docker MySQL 8.4 service is provided but was not used. Nothing was deployed. The R1–R10 view of the same evidence is in [UPGRADE_CHECKLIST.md](UPGRADE_CHECKLIST.md).
 
+## Update 3 run (12 December 2026)
+
+Motion, polish and redesign (the checklist is [UPDATE_3_CHECKLIST.md](UPDATE_3_CHECKLIST.md)). Same machine and database (MariaDB 10.4, XAMPP), against the running dev servers (web on localhost:5173). Migration `007_dish_poster_keys.sql` was applied to the local database.
+
+| Check | Result |
+|---|---|
+| Typecheck | Pass (API and web) |
+| API integration tests | **77 / 77 pass**. The sign-up test now also checks that a taken nickname or email names its field (`fields.nickname`, `fields.email`), so the two-step form can return to the step that holds it |
+| Web unit tests | **37 / 37 pass** (6 files; new: `format.test.ts` for UTC dates from the API, Taipei dates and "2 weeks ago" wording, `password.test.ts` for the strength guide, plus `apiCache` and page-transition tests from earlier in the update) |
+| Production build | Pass. The detail, plan and account pages now load on demand like Price Comparison, which keeps the first download at **599 kB (194 kB gzip)**, under the 600 kB warning (it had grown to 699 kB / 221 kB gzip) |
+| Playwright, desktop + mobile | First full run: **111 pass, 7 fail, 10 skipped**. The failures were 4 real problems, all fixed: (1) typing in Food's search and then picking a market could lose the market, because the router now lands a click's address a moment later and the search's 300 ms timer built on the old address (`useExploreState` now builds on the filters last asked for); (2) a segmented control's radio button was a 1 px box under its label text, so a click could land on the text (each radio now covers its whole option, for touch screens too); (3) the dish page's stall cards say "Stall details for …" instead of "Details for …" (test updated); (4) the phone Top 10 button measured 43.99997 px while still easing in (the test now rounds). Final run, after the fixes and the page-splitting: **118 pass, 0 fail, 10 skipped** (110 in one run, then the 8 runs of the 4 journeys that register or sign in on their own). The 10 skipped are the desktop-only or phone-only checks on the other device, as before |
+| Browser checks (in-app browser) | Sign in and Create account at 1280 and 375 px, light and dark: one ticket for both (the same element stays when switching, Back included), focus stays on the switch, the two steps (empty fields and a too-short nickname are caught on step 1; a taken nickname sent from step 2 brings back step 1 with the field focused and the message shown once), password strength, Back keeps every value, and the "✓ Welcome back, …" stamp before the next page (with the local test User account, on a separate `[::1]` address so the open owner session was untouched). Item reviews, the stall page, Account passport, the cart flight and plan totals were checked earlier in the update. No console errors on fresh loads |
+
+Note: Playwright 1.65.2 wants its own browser build, which is not installed on this machine; the runs used the installed Chrome (`E2E_CHANNEL=chrome`, already supported by `playwright.config.ts`). The four journeys that register or sign in were run separately so the sign-in limit (20 per 15 minutes) was not hit.
+
+### Master prompt: images and menu items (13 December 2026)
+
+The full report, with the table of every flagged listing, is [MASTER_PROMPT_REPORT.md](MASTER_PROMPT_REPORT.md). Migration `009_red_fried_rice_poster.sql` was applied with `npm run db:migrate`, and the new stall photo mappings were loaded with `npm run db:seed-demo`.
+
+| Check | Result |
+|---|---|
+| Listing audit (`npm run media:listings -- --http http://localhost:5173`) | Before: 98 listings, **23 placeholders**, 0 broken, 0 duplicates. Now: **6 placeholders**, 0 broken, 0 duplicates ([LISTING_PHOTO_AUDIT.md](LISTING_PHOTO_AUDIT.md)). 5 stalls got their dish's own photo, and 12 new photos were downloaded with the user's OK in two rounds (3 from Commons, then 7 from Commons and 2 from Flickr, 6 of them trimmed to cut out a shop name or other food); 6 listings (Brown Sugar Pearl Milk 4, Passion Fruit Green Tea 1, Winter Melon Tea 1) have no photo that passed the checks |
+| Media audit | 360 files and requests checked, 0 problems (324 before the second round) |
+| Trimming two older photos (after your OK) | Papaya milk (Fengjia Snow Ice) and fried chicken cutlet (Wenhua Crispy Co.) had a shop's sign behind the food. Downloaded again with `fetch.py --only=papaya-milk,fried-chicken-cutlet-pingxi` (562 KB, both JPEGs), trims previewed and zoomed at the edges (two small adjustments for a corner of a paper sign), rebuilt. Listing audit, media audit (0 problems), page-by-page check (92 photos, 6 stall signs, no errors) and all four Playwright groups (124 pass, 10 skipped, 0 fail) run again |
+| Photo download, second round (`python -I tools/dish-photos/fetch.py <empty folder>`) | 9 files, 3.53 MB, all valid JPEGs; both Flickr pages still linked CC BY 2.0 and no other licence. Each trim previewed by eye and zoomed at its edges; two were tightened (a faint stripe of a shop's bag print, a white sliver of a soup saucer) before `build.mjs`. `db:seed-demo`: 90 of 96 items on sale have a photo (85 before) |
+| Typecheck | Pass (API and web) |
+| API integration tests | **82 / 82 pass** (the stall photo test now checks `ref_own`) |
+| Web unit tests | **70 / 70 pass** (new `posters.test.ts`, 33 tests) |
+| Production build | Pass, main file 595.72 kB |
+| Playwright (compare, redesign, round 2) | **95 pass, 9 skipped, 0 fail** (run again after each round of new photos: same result) (3 new tests for the cartoon hero and the summary; 2 tests updated: the summary no longer shows a photo, and stall cards follow `ref_own`) |
+| Playwright journeys | **29 pass, 1 skipped, 0 fail** (again after the second round; the credit test now also accepts "via Flickr") |
+| Page-by-page check (scratch Playwright script, Chrome) | 32 dish pages × (1280 px, phone) × (dark, light), plus Home and Food: every hero shows one cartoon that loads and no photo, badge, sticker or credit; 92 stall photos all load and 6 cards show the stall sign (83 and 15 before the second round); a Flickr photo's item page shows "via Flickr" with its Source link; no photo twice on a page; no failed image request; no console errors |
+| Fried rice drawing | Dish page, Food card, Price Comparison box and summary, stall menu and plan budget list all use `red-fried-rice`; the other 52 drawings regenerate byte-for-byte the same |
+
+### Follow-up: the Admin › Users role box (13 December 2026)
+
+After your OK, the last plain list on the site, the role box in Admin › Users, now uses the shared animated picker (`controls/Dropdown.tsx`, which gained `floating`, `busy` and an option `hint`; `role-pick` styles). The Accounts table also shows name, nickname and email in one "Account" column.
+
+| Check | Result |
+|---|---|
+| Typecheck | Pass (API and web) |
+| API integration tests | **82 / 82 pass** |
+| Web unit tests | **37 / 37 pass** |
+| Production build | Pass. Main JS **595.68 kB** (+1.4 kB for the floating list), under the 600 kB warning; the admin chunk is 51.66 kB |
+| Playwright | compare, redesign and round 2 specs: **91 pass, 9 skipped, 0 fail** (desktop and phone; they cover the shared picker's other uses: Compare, Home, Food and the snack plan); journeys: see the last row |
+| Role box, in a separate test browser | Signed in with the local test Admin account in a separate Chrome window run by a script, so the in-app browser's own sign-in was untouched. At 1440 px all 90 role boxes are 165 px wide, none is cut, and no `<select>` is left on the page. The table is exactly as wide as its box (916 px), so nothing slides under the sticky actions column, and rows are 65–105 px tall (about 190–230 px before). The list is drawn over the page (in `document.body`), fully on screen and on top of the rows below. Each role is read out with its one-line description, and the current one is marked. A click outside closes it. On the keyboard, ArrowDown opens it on the current role, ArrowDown again moves to "Stall Owner", Escape closes it and focus stays on the box. Picking "Stall Owner" with Enter showed the saving ring, kept focus on the box and showed "Role updated for …". Changing it back with the mouse made the throwaway e2e account a User again (checked through the API). A box near the bottom of the window opens its list upwards. At 375 px the list stays inside the screen, follows the box when the table scrolls sideways, and closes when the page scrolls the box away; the page itself never scrolls sideways. Checked in the dark and light themes; a deactivated account shows a grey avatar. After the first runs the list was also set to close if the table is scrolled sideways until the box is off screen; this path was not reached in the check, because at 375 px the table can only scroll the box to 74 px from the left edge, where the list rightly stays open and follows it (every other check above was repeated after this change and passed). No errors in the console. One earlier run of the script read the nickname from the wrong column after the table change and stopped before changing that test account back; it was set back to User straight away and checked through the API |
+| Journeys | Run on its own after the sign-in limit's 15-minute window: **29 pass, 1 skipped, 0 fail** (desktop and phone). All browser tests: **120 pass, 10 skipped, 0 fail** |
+
+### Follow-up: the Food page "Sort by" box (12 December 2026, later in the evening)
+
+Your screenshot of Food showed "Sort by" still as the browser's plain list. It now uses the shared animated picker (`controls/Dropdown.tsx`, `explore-sort` styles). The picker gained an optional short name for the closed box (`short`), so the two price orders read "Lowest price" and "Highest price" there and nothing is cut off.
+
+| Check | Result |
+|---|---|
+| Typecheck | Pass (API and web) |
+| API integration tests | **82 / 82 pass** |
+| Web unit tests | **37 / 37 pass** |
+| Production build | Pass. The four sort icons first pushed the main JS to **600.35 kB**, just over the 600 kB warning limit. The parts of `components/ui.tsx` that only on-demand pages use (ratings, the star input, the form status line, the confirm dialog, form fields, the page intro, breadcrumbs) moved to `components/uiExtra.tsx`. `ui.tsx` re-exports them, so no import changed. Main JS is now **594.24 kB** with no warning, and the moved code is its own small chunk, loaded with the pages that use it |
+| Playwright | compare, redesign and round 2 specs: **91 pass, 9 skipped, 0 fail** (desktop and phone), run both before and after the move; journeys: see the last row (all browser tests: **120 pass, 10 skipped, 0 fail**) |
+| Sort box in the browser | At 1556 px, the width of your screenshot, the pill ends the toolbar row and is the same height as the fields beside it. The list opens from its right edge over the market cards, 292 px wide with every name in full. The choices slide in, and the check sits on the chosen order. Picking "Average price: low to high" sets `?sort=price_asc` and the box shows "Lowest price". The cards re-sort cheapest first (NT$30, 31.7, 40, 42.5, 43.8) and fall in, the page doesn't jump, and focus returns to the box. With the keyboard, ArrowDown opens it, End moves to "Name (A–Z)" and Enter picks it (`?sort=name`). At 1556, 1024, 768 and 375 px no name on the closed box is cut, the open list stays inside the screen, and nothing scrolls sideways on phones. On the phone the list covers the market cards fully once its fade-in ends. Checked in the dark and light themes |
+| After the move | The item page (Gua Bao at Fengjia Firegrill) still shows its breadcrumbs, its rating and the star input; no error page |
+| Journeys | Run on its own after the sign-in limit's 15-minute window, after the move: **29 pass, 1 skipped, 0 fail** (desktop and phone; these include writing, editing and deleting a review, which use the star input and the confirm dialog) |
+
+### Follow-up: the stall photos, the Top 10 panel and the budget filters (12 December 2026, evening)
+
+After your OK the photos were downloaded and loaded, and the two spots from your screenshots were fixed: the Top Rated Dishes hover panel on Home and the plain dropdowns in the snack plan's "All bites within your budget".
+
+| Check | Result |
+|---|---|
+| Download (`python -I tools/dish-photos/fetch.py <empty folder>`) | **79 files, 24 MB**, all from Wikimedia Commons, every one a valid JPEG or PNG. The first run stopped after 38 files on a connection timeout and left one empty file (deleted). `fetch.py` now retries on network errors as well as on 429/503, and writes a file only after a complete download. The second run fetched the other 41 |
+| Convert (`node tools/dish-photos/build.mjs <folder>`) | 26 dish photos, 74 stall listing photos, 5 dishes without a dish photo. 158 new WebP files (11.1 MB) and `database/reference-photos.sql`, `docs/MEDIA_SOURCES.csv` written. The 10 old files of the replaced and removed photos were deleted (0.9 MB). The folder now holds 200 files (14.3 MB) |
+| Load (`npm run db:seed-demo`) | Listings with a photo: 80 → **84 of 96** |
+| Database check (read-only script) | 74 listing photo rows, 74 files on disk; 0 rows pointing at another dish; 0 files used twice; 0 stall photos equal to their dish's header photo; 26 dish photo rows |
+| Media audit with HTTP requests | `npm run media:audit -- --http http://localhost:5173 --write docs/MEDIA_AUDIT.md`: 96 public listings: 1 owner photo, **74 stall reference photos**, 9 on the dish's reference photo, 12 with no photo (5 dishes). **316 files and requests checked, 0 problems**. The audit now counts the stalls' own photos apart from the dish photo and no longer calls the cartoon a "placeholder" |
+| Typecheck | Pass (API and web) |
+| API integration tests | **82 / 82 pass** |
+| Web unit tests | **37 / 37 pass** |
+| Production build | Pass (main JS 599.5 kB) |
+| Playwright | compare, redesign and round 2 specs: **91 pass, 9 skipped, 0 fail** (desktop and phone); journeys (run on its own because of the sign-in limit): **29 pass, 1 skipped, 0 fail** |
+| Photos in the browser | Beef Noodle Soup: the header plus three stall cards show 4 different photos, none broken, each card with its "Reference photo" badge. Gua Bao's new header shows one serving with its credit line. The item page of Gua Bao at Fengjia Firegrill shows that stall's photo with its own credit and Source link. At 375 px each Price Comparison row shows its own photo with the short "Ref. photo" tag (59 px inside the 72 px picture), and nothing scrolls sideways. All 5 new header photos load in both sizes; the old files are gone. Winter Melon Tea shows its cartoon, and its stall cards show their stall signs |
+| Top 10 hover panel | Measured at 1024, 1280, 1440 and 1920 px: no line or chip is cut anywhere, and the panel ends 8–9 px above the neighbour's name. At 1024 px it shows the description and both links (the chips and the stall line are left out whole). At 1280 px it shows the name, description and chips. At 1440 and 1920 px everything shows. Screenshot at 1440 px: the full Gua Bao description, whole chips, "Dish page · Compare prices" |
+| Budget filters | At 1280 px: two columns of 371 px beside "Your budget", and "All markets", "All categories" and "Price: low to high" all show in full. Market opens with the market photos, its options stagger in and the check pops. Picking Fengjia gives "21 bites fit", "Clear filters" appears, and the new cards fall in. At 375 px: one column, no sideways scroll. Bites without a photo show their cartoon (0 empty camera boxes). No console errors on the pages checked (the errors listed came from the dev server swapping in edited files; they were gone after a reload) |
+
+### Follow-up: a different photo for each stall (12 December 2026, later)
+
+Migration `008_listing_reference_photos.sql` (new table `Menu_Item_Reference_Photo`) was applied to the local database with `npm run db:migrate`. At the time of this run the photos still waited for approval, so no listing photo rows existed yet (they were added in the next run, above).
+
+| Check | Result |
+|---|---|
+| Typecheck | Pass (API and web) |
+| API integration tests | **82 / 82 pass**. New `listing-photos.test.ts` (5): the dish header keeps the dish photo; a listing without its own photo uses the dish photo; a listing with one shows it on the dish page, Price Comparison, the offers list and its item page (with width, height, credit and source); the photo is ignored once the listing is changed to another dish; deleting the listing deletes its photo |
+| Web unit tests | **37 / 37 pass** |
+| Production build | Pass (main JS 599 kB, unchanged) |
+| Playwright, after the short "Ref. photo" tag was added | compare, redesign and round 2 specs: **91 pass, 9 skipped, 0 fail**; journeys (run on its own because of the sign-in limit): **29 pass, 1 skipped, 0 fail**. API 82 / 82 and web 37 / 37 again, build passes |
+| Playwright (compare, redesign and round 2 specs) | **89 pass, 9 skipped, 0 fail**. Then `round2.spec.ts` got a new check (a stall card with its own reference photo shows it next to the stall signs, labelled "Reference photo" on desktop and with the short "Ref. photo" tag on phone rows) and the existing stall-card check now reads the dish's photo name from the API instead of hard-coding it, so it keeps working when a main photo is replaced: both pass on desktop and phone |
+| Browser check (in-app browser) | With one temporary row (Park Lane Beef Noodles' beef noodle soup given another photo file), the Beef Noodle Soup page showed that photo with its "Reference photo" badge on Park Lane's card only, the other stalls kept their stall signs, and the item page caption showed that photo's own credit and Source link. At 375 px the same card showed the short "Ref. photo" tag inside its 72 px thumbnail (59 px wide, clear of the edges), and the stall's menu rows showed it in the top corner, not touching the cartoon sticker; at desktop width the card kept the full badge and the short tag stayed hidden. The row was deleted afterwards (0 rows left) |
+
 ## Round 2 run (11 December 2026, evening)
 
 Photo hero, market photos, Top 10 story panel and the Price Comparison redesign, built in the isolated copy (web on 127.0.0.1:5174, own databases) from the reviewed plan (`/plan-design-review` and `/plan-eng-review`). Same machine and database.

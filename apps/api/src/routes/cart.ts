@@ -5,7 +5,7 @@ import { requireUser } from '../auth.js';
 import { config } from '../config.js';
 import { execute, select, selectOne, withTransaction } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
-import { COVER_SUBQUERY, PUBLIC_LISTING, REF_PHOTO_JOIN } from '../sql/queries.js';
+import { COVER_SUBQUERY, LISTING_PHOTO_JOIN, PUBLIC_LISTING, listingPhoto } from '../sql/queries.js';
 import { MAX_QUANTITY, budgetBody, cartAddBody, cartQuantityBody, idParam } from '../validate.js';
 
 /**
@@ -51,6 +51,7 @@ interface LineRow {
   acknowledged_price_ntd: number;
   price_ntd: number;
   item_name: string;
+  illustration_key: string | null;
   category: string;
   stall_id: number;
   stall_name: string;
@@ -65,9 +66,9 @@ interface LineRow {
 async function loadLines(cartId: number, conn?: PoolConnection) {
   return select<LineRow>(
     `SELECT ci.cart_item_id, ci.menu_item_id, ci.quantity, ci.acknowledged_price_ntd,
-            mi.price_ntd, COALESCE(mi.display_name, d.dish_name) AS item_name, d.category,
+            mi.price_ntd, COALESCE(mi.display_name, d.dish_name) AS item_name, d.category, d.illustration_key,
             s.stall_id, s.stall_name, m.market_id, m.name AS market_name,
-            c.storage_key AS cover_key, rp.file_base AS ref_photo,
+            c.storage_key AS cover_key, ${listingPhoto('file_base')} AS ref_photo,
             (${PUBLIC_LISTING}) AS is_public, mi.is_available
      FROM Budget_Cart_Item ci
      JOIN Menu_Item mi ON mi.menu_item_id = ci.menu_item_id
@@ -75,7 +76,7 @@ async function loadLines(cartId: number, conn?: PoolConnection) {
      JOIN Stall s  ON s.stall_id  = mi.stall_id
      JOIN Market m ON m.market_id = s.market_id
      LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
-     ${REF_PHOTO_JOIN}
+     ${LISTING_PHOTO_JOIN}
      WHERE ci.cart_id = ?
      ORDER BY ci.added_at, ci.cart_item_id`,
     [cartId],
@@ -95,6 +96,7 @@ export function summarize(budget: number, lines: LineRow[]) {
       quantity: l.quantity,
       item_name: l.is_public ? l.item_name : 'Listing no longer available',
       category: l.category,
+      illustration_key: l.illustration_key,
       stall_id: l.stall_id,
       stall_name: l.stall_name,
       market_id: l.market_id,

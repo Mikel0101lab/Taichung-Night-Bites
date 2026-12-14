@@ -22,6 +22,7 @@
     "db:migrate": "npm run db:migrate -w apps/api",
     "db:seed-demo": "npm run db:seed-demo -w apps/api",
     "media:audit": "npm run media:audit -w apps/api --",
+    "media:listings": "npm run media:listings -w apps/api --",
     "media:cleanup": "npm run media:cleanup -w apps/api"
   },
   "devDependencies": {

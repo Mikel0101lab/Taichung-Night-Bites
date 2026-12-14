@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { Link } from '../components/AppLink';
 
 export default function NotFound() {
   return (

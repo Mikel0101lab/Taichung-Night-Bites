@@ -1,10 +1,31 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Link } from '../components/AppLink';
+import { CountUp } from '../components/controls/CountUp';
 import * as Dialog from '@radix-ui/react-dialog';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { AlertTriangle, ChevronUp, Minus, PencilLine, Plus, Search, ShoppingBasket, Sparkles, Trash2, Wallet, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowDownAZ,
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  ChevronUp,
+  Minus,
+  PencilLine,
+  Plus,
+  RotateCcw,
+  Search,
+  ShoppingBasket,
+  Sparkles,
+  Star,
+  Trash2,
+  Wallet,
+  X,
+} from 'lucide-react';
 import { AddToPlanButton, BudgetDialog, MAX_BUDGET } from '../components/AddToPlan';
-import { ListingPhoto } from '../components/Photo';
+import { DishThumb } from '../components/DishThumb';
+import { Dropdown, type DropdownOption } from '../components/controls/Dropdown';
+import { categoryEmblemUrl, posterUrl } from '../components/DishArt';
+import { marketArt } from '../components/MarketCards';
 import { useToast } from '../components/Toast';
 import { ConfirmDialog, ErrorState, PageIntro, Pagination, RatingSummary, Skeleton } from '../components/ui';
 import { qs, type ApiError } from '../lib/api';
@@ -127,18 +148,23 @@ function Summary({ state, onEditBudget, onClear }: { state: CartState; onEditBud
       <dl className="mt-3 space-y-2 text-[0.95rem]">
         <div className="flex justify-between">
           <dt className="text-muted">Budget</dt>
-          <dd className="tabular font-semibold">{formatNT(budget)}</dd>
+          <dd className="tabular font-semibold">
+            <CountUp value={budget} format={formatNT} />
+          </dd>
         </div>
         <div className="flex justify-between">
           <dt className="text-muted">Planned ({plural(state.item_count, 'item')})</dt>
-          <dd className="tabular font-semibold">{formatNT(state.subtotal)}</dd>
+          <dd className="tabular font-semibold">
+            <CountUp value={state.subtotal} format={formatNT} />
+          </dd>
         </div>
         <div className="flex items-baseline justify-between border-t border-line pt-2">
           <dt className="font-semibold">{state.over_budget ? 'Over budget by' : 'Left to spend'}</dt>
           <dd className={`tabular text-2xl font-bold ${state.over_budget ? 'text-danger' : 'text-accent'}`} aria-live="polite">
-            {/* The number is always the server's figure; only a short tint marks the change. */}
-            <span key={state.remaining} className="anim-value inline-block">
-              {formatNT(Math.abs(state.remaining))}
+            {/* Screen readers and tests get the server's figure at once; the counting is decoration. */}
+            <span className="relative inline-block">
+              <span key={state.remaining} className="value-flash" aria-hidden="true" />
+              <CountUp value={Math.abs(state.remaining)} format={formatNT} from={budget} className="relative" />
             </span>
           </dd>
         </div>
@@ -152,8 +178,9 @@ function Summary({ state, onEditBudget, onClear }: { state: CartState; onEditBud
         aria-valuenow={Math.min(state.subtotal, budget)}
         aria-valuetext={`${formatNT(state.subtotal)} of ${formatNT(budget)}`}
       >
+        {/* The fill grows in when the page opens, then glides to each new total. */}
         <div
-          className={`h-full rounded-full transition-[width] duration-(--dur-feedback) ${state.over_budget ? 'bg-danger' : 'bg-accent'}`}
+          className={`anim-grow-x h-full rounded-full transition-[width,background-color] duration-(--dur-reveal) ${state.over_budget ? 'bg-danger' : 'bg-accent'}`}
           style={{ width: `${state.over_budget ? 100 : used}%` }}
         />
       </div>
@@ -196,7 +223,16 @@ function LineRow({ line, remaining, onError }: { line: CartLine; remaining: numb
       className={`card flex gap-4 overflow-hidden p-4 ${line.available ? '' : 'opacity-80'}`}
     >
       <div className={`h-20 w-20 shrink-0 overflow-hidden rounded-xl ${line.available ? '' : 'grayscale'}`}>
-        <ListingPhoto coverKey={line.cover_key} refPhoto={line.ref_photo} refCredit={line.ref_credit} alt={line.item_name} compact />
+        <DishThumb
+          coverKey={line.cover_key}
+          refPhoto={line.ref_photo}
+          refCredit={line.ref_credit}
+          illustrationKey={line.illustration_key}
+          category={line.category}
+          alt={line.item_name}
+          refLabel="short"
+          className="h-full w-full"
+        />
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
@@ -283,6 +319,21 @@ const OFFER_SORT_LABELS = {
   name: 'Name',
 } as const;
 type OfferSort = keyof typeof OFFER_SORT_LABELS;
+const OFFER_SORT_ICONS: Record<OfferSort, ReactNode> = {
+  price_asc: <ArrowUpNarrowWide size={19} />,
+  price_desc: <ArrowDownWideNarrow size={19} />,
+  rating: <Star size={18} />,
+  name: <ArrowDownAZ size={19} />,
+};
+const SORT_OPTIONS: DropdownOption[] = (Object.keys(OFFER_SORT_LABELS) as OfferSort[]).map((k) => ({
+  value: k,
+  label: OFFER_SORT_LABELS[k],
+  icon: OFFER_SORT_ICONS[k],
+}));
+const CATEGORY_OPTIONS: DropdownOption[] = [
+  { value: '', label: 'All categories', thumb: categoryEmblemUrl(null) },
+  ...CATEGORIES.map((c) => ({ value: c, label: categoryLabel(c), thumb: categoryEmblemUrl(c) })),
+];
 
 /**
  * Every eligible offer priced at or below what is left, with search and
@@ -291,6 +342,10 @@ type OfferSort = keyof typeof OFFER_SORT_LABELS;
  */
 function AffordableOffers({ remaining }: { remaining: number }) {
   const markets = useApi<{ markets: Market[] }>('/markets');
+  const marketOptions: DropdownOption[] = [
+    { value: '', label: 'All markets', thumb: posterUrl('market-all') },
+    ...(markets.data?.markets ?? []).map((m) => ({ value: String(m.market_id), label: m.name.replace(' Night Market', ''), name: m.name, thumb: marketArt(m) })),
+  ];
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [market, setMarket] = useState('');
@@ -332,11 +387,16 @@ function AffordableOffers({ remaining }: { remaining: number }) {
     );
 
   const filtered = !!(query || market || category);
+  const clearFilters = () => {
+    setQ('');
+    setMarket('');
+    setCategory('');
+  };
   const first = (page - 1) * OFFER_PAGE_SIZE + 1;
   const last = Math.min(total, page * OFFER_PAGE_SIZE);
 
   return (
-    <section aria-labelledby="fits-title" className="mt-10">
+    <section aria-labelledby="fits-title" className="fits mt-10">
       <h2 id="fits-title" ref={listTop} tabIndex={-1} className="flex items-center gap-2 text-2xl">
         <Sparkles size={20} className="text-accent" aria-hidden="true" /> All bites within your budget
       </h2>
@@ -345,51 +405,39 @@ function AffordableOffers({ remaining }: { remaining: number }) {
         but never decide what is listed.
       </p>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="flex flex-col gap-1 text-sm font-semibold">
-          Search
-          <span className="relative">
-            <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden="true" />
-            <input className="input pl-9" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Dish or stall" />
+      {/* Update 3: the site's animated pickers (market and category pictures, sort icons) instead of the browser's plain lists. */}
+      <div className="fits-filters">
+        <label className="fits-search">
+          <span className="fits-label">Search</span>
+          <span className="relative block">
+            <Search size={17} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" aria-hidden="true" />
+            <input className="input fits-search-input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Dish or stall" />
           </span>
         </label>
-        <label className="flex flex-col gap-1 text-sm font-semibold">
-          Market
-          <select className="input" value={market} onChange={(e) => setMarket(e.target.value)}>
-            <option value="">All markets</option>
-            {(markets.data?.markets ?? []).map((m) => (
-              <option key={m.market_id} value={m.market_id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-semibold">
-          Category
-          <select className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
-            <option value="">All categories</option>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {categoryLabel(c)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-semibold">
-          Sort
-          <select className="input" value={sort} onChange={(e) => setSort(e.target.value as OfferSort)}>
-            {Object.entries(OFFER_SORT_LABELS).map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Dropdown
+          id="fits-market"
+          label="Market"
+          size="compact"
+          options={marketOptions}
+          value={market}
+          onChange={setMarket}
+          status={markets.data ? 'ready' : markets.error ? 'error' : 'loading'}
+          onRetry={markets.reload}
+        />
+        <Dropdown id="fits-category" label="Category" size="compact" options={CATEGORY_OPTIONS} value={category} onChange={setCategory} />
+        <Dropdown id="fits-sort" label="Sort" size="compact" options={SORT_OPTIONS} value={sort} onChange={(v) => setSort(v as OfferSort)} />
       </div>
 
-      <p className="tabular mt-4 text-sm text-muted" role="status" aria-live="polite">
-        {!data ? 'Loading bites…' : total === 0 ? 'No matching bites.' : `${plural(total, 'bite')} fit · showing ${first}–${last}`}
-      </p>
+      <div className="fits-status">
+        <p className="tabular text-sm text-muted" role="status" aria-live="polite">
+          {!data ? 'Loading bites…' : total === 0 ? 'No matching bites.' : `${plural(total, 'bite')} fit · showing ${first}–${last}`}
+        </p>
+        {filtered && (
+          <button type="button" className="fits-reset" onClick={clearFilters}>
+            <RotateCcw size={14} aria-hidden="true" /> Clear filters
+          </button>
+        )}
+      </div>
 
       {error && !data ? (
         <div className="mt-4">
@@ -403,32 +451,43 @@ function AffordableOffers({ remaining }: { remaining: number }) {
           <Skeleton className="h-28" />
         </div>
       ) : data.offers.length === 0 ? (
-        <div className="mt-4 rounded-xl bg-raised p-4 text-muted">
-          <p>
-            {filtered ? `No bites match these filters at ${formatNT(remaining)} or less.` : `Nothing else is priced at ${formatNT(remaining)} or less right now.`}
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
+        <div className="fits-empty" key={`${query}|${market}|${category}`}>
+          <img src={filtered ? categoryEmblemUrl(category || null) : posterUrl('market-all')} alt="" width={64} height={64} />
+          <div>
+            <p className="font-semibold text-fg">{filtered ? 'Nothing matches these filters' : 'Nothing else fits right now'}</p>
+            <p className="mt-1 text-sm text-muted">
+              {filtered
+                ? `No bite at ${formatNT(remaining)} or less matches. Try another market or category.`
+                : `Nothing else is priced at ${formatNT(remaining)} or less right now. Raise your budget or remove something to see more.`}
+            </p>
             {filtered && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => {
-                  setQ('');
-                  setMarket('');
-                  setCategory('');
-                }}
-              >
+              <button type="button" className="btn btn-secondary btn-sm mt-3" onClick={clearFilters}>
                 Clear filters
               </button>
             )}
           </div>
         </div>
       ) : (
-        <ul key={`${query}|${market}|${category}|${sort}|${page}`} className={`anim-results mt-3 grid gap-3 sm:grid-cols-2 ${loading ? 'opacity-70' : ''}`}>
-          {data.offers.map((o) => (
-            <li key={o.menu_item_id} className="card card-interactive flex gap-3 p-3">
+        // A new set of bites (search, filter, sort or page) falls in card by card, like the Food page;
+        // while the next set loads, the current cards dip and fade a little and keep their place.
+        <ul
+          key={`${page}|${data.offers.map((o) => o.menu_item_id).join('-')}`}
+          className={`cascade mt-3 grid gap-3 sm:grid-cols-2 ${loading ? 'cascade-waiting' : ''}`}
+          aria-busy={loading}
+        >
+          {data.offers.map((o, i) => (
+            <li key={o.menu_item_id} className="card card-interactive flex gap-3 p-3" style={{ '--i': i } as CSSProperties}>
               <div className="card-media h-20 w-20 shrink-0 overflow-hidden rounded-xl">
-                <ListingPhoto coverKey={o.cover_key} alt={o.cover_alt || o.item_name} refPhoto={o.ref_photo} refCredit={o.ref_credit} compact />
+                <DishThumb
+                  coverKey={o.cover_key}
+                  refPhoto={o.ref_photo}
+                  refCredit={o.ref_credit}
+                  illustrationKey={o.illustration_key}
+                  category={o.category}
+                  alt={o.cover_alt || o.item_name}
+                  refLabel="short"
+                  className="h-full w-full"
+                />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">

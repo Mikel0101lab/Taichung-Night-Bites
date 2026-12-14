@@ -1,7 +1,10 @@
-import { Link } from 'react-router';
+import { useState } from 'react';
+import { motion } from 'motion/react';
+import { Link } from './AppLink';
 import { Check } from 'lucide-react';
 import { categoryEmblemUrl } from './DishArt';
 import { categoryLabel } from '../lib/format';
+import { MOTION } from '../lib/motion';
 import { CATEGORIES } from '../lib/types';
 
 const OPTIONS = ['', ...CATEGORIES] as const;
@@ -12,6 +15,9 @@ const text = (c: string) => (c ? categoryLabel(c) : 'All');
  * Category selector: round food icons with the label underneath.
  * mode "link" (Home) opens Explore Food with that category;
  * mode "radio" (Explore) filters in place and keeps every other filter.
+ *
+ * Update 3: the chosen icon pops and the check slides over from the old
+ * choice (a shared layout animation; it jumps with reduced motion).
  */
 export function CategoryPicker({
   mode,
@@ -26,6 +32,8 @@ export function CategoryPicker({
   name?: string;
   label?: string;
 }) {
+  // The option the visitor just picked: only it pops (not the one chosen by the address on load).
+  const [picked, setPicked] = useState<string | null>(null);
   if (mode === 'link') {
     return (
       <nav aria-label={label}>
@@ -52,9 +60,19 @@ export function CategoryPicker({
           const selected = value === c;
           return (
             <div key={c || 'all'} className="flex justify-center">
-              <input id={id} type="radio" name={name} className="peer sr-only" checked={selected} onChange={() => onChange?.(c)} />
-              <label htmlFor={id} className="cat-option">
-                <Icon category={c} selected={selected} />
+              <input
+                id={id}
+                type="radio"
+                name={name}
+                className="peer sr-only"
+                checked={selected}
+                onChange={() => {
+                  setPicked(c);
+                  onChange?.(c);
+                }}
+              />
+              <label htmlFor={id} className="cat-option" data-pop={(selected && picked === c) || undefined}>
+                <Icon category={c} selected={selected} markId={`${name}-check`} />
                 <span>{text(c)}</span>
               </label>
             </div>
@@ -65,14 +83,14 @@ export function CategoryPicker({
   );
 }
 
-function Icon({ category, selected }: { category: string; selected: boolean }) {
+function Icon({ category, selected, markId }: { category: string; selected: boolean; markId?: string }) {
   return (
     <span className="cat-icon">
       <img src={categoryEmblemUrl(category || null)} alt="" width={56} height={56} loading="lazy" decoding="async" />
       {selected && (
-        <span className="choice-mark" aria-hidden="true">
+        <motion.span layoutId={markId} className="choice-mark cat-check" transition={MOTION.pill} aria-hidden="true">
           <Check size={13} strokeWidth={3} />
-        </span>
+        </motion.span>
       )}
     </span>
   );

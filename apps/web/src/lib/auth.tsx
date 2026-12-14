@@ -1,6 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api } from './api';
+import { clearApiCache } from './apiCache';
+import { setPrefetchUser } from './prefetch';
 import type { User } from './types';
+
+/** Who is signed in, as a cache identity: cached answers belong to one account. */
+const identity = (u: User | null) => (u ? `${u.user_id}:${u.role}` : 'guest');
 
 interface AuthValue {
   user: User | null;
@@ -14,8 +19,18 @@ interface AuthValue {
 const AuthContext = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUserState] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
+  const shown = useRef<string | null>(null);
+
+  // Clear cached answers synchronously, before the new account renders anything.
+  const setUser = useCallback((next: User | null) => {
+    const id = identity(next);
+    if (shown.current !== null && shown.current !== id) clearApiCache();
+    shown.current = id;
+    setPrefetchUser(next?.user_id ?? null);
+    setUserState(next);
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -26,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setReady(true);
     }
-  }, []);
+  }, [setUser]);
 
   useEffect(() => {
     void refresh();
@@ -39,20 +54,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refresh,
       login: async (email, password) => {
         const res = await api<{ user: User }>('/auth/login', { method: 'POST', body: { email, password } });
+        clearApiCache();
         setUser(res.user);
         return res.user;
       },
       register: async (body) => {
         const res = await api<{ user: User }>('/auth/register', { method: 'POST', body });
+        clearApiCache();
         setUser(res.user);
         return res.user;
       },
       logout: async () => {
         await api('/auth/logout', { method: 'POST' });
+        clearApiCache();
         setUser(null);
       },
     }),
-    [user, ready, refresh],
+    [user, ready, refresh, setUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

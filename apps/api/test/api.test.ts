@@ -155,6 +155,13 @@ describe('Accounts and reviews', () => {
       first_name: 'A', last_name: 'B', nickname: 'NEW_PERSON', email: 'other@test.local', password: 'Password123',
     });
     expect(dup.status).toBe(409);
+    // The duplicate names its field, so the sign-up form can show the error on it.
+    expect(dup.body.error.fields.nickname).toEqual(['That nickname is taken. Try another.']);
+    const dupEmail = await c.post('/api/auth/register', {
+      first_name: 'A', last_name: 'B', nickname: 'someone_else', email: 'new@test.local', password: 'Password123',
+    });
+    expect(dupEmail.status).toBe(409);
+    expect(dupEmail.body.error.fields.email).toEqual(['An account with this email already exists.']);
   });
 
   it('lets a user create, block duplicate, edit, and delete their own review', async () => {

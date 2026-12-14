@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link } from './AppLink';
 import { Bus, Check, ChevronRight, CreditCard, Info, MapPin, Navigation, X } from 'lucide-react';
 import { MarketHours } from './ui';
 import { posterUrl } from './DishArt';
@@ -52,12 +52,16 @@ export const shortName = (m: Market) => m.name.replace(' Night Market', '');
 
 /* ------------------------------------------------------------------ Home */
 
-/** Home: each market is a link that opens Explore Food with that market selected. */
+/**
+ * Home: each market is a link that opens Explore Food with that market selected.
+ * Update 3 (spotlight): the card under the pointer grows a little and lifts,
+ * its photo zooms and the arrow slides, while the other markets dim.
+ */
 export function MarketBento({ markets }: { markets: Market[] }) {
   return (
-    <ul className="grid gap-4 md:grid-cols-[1.35fr_1fr] md:grid-rows-2">
+    <ul className="spotlight grid gap-4 md:grid-cols-[1.35fr_1fr] md:grid-rows-2">
       {markets.map((m, i) => (
-        <li key={m.market_id} className={i === 0 ? 'md:row-span-2' : ''}>
+        <li key={m.market_id} className={`spotlight-item ${i === 0 ? 'md:row-span-2' : ''}`}>
           <MarketLinkCard market={m} big={i === 0} />
         </li>
       ))}
@@ -81,7 +85,7 @@ function MarketLinkCard({ market: m, big }: { market: Market; big: boolean }) {
           {plural(m.stall_count ?? 0, 'stall')}, {plural(m.listing_count ?? 0, 'listing')}
         </span>
         <span className="inline-flex items-center gap-1 font-semibold text-[#f7eee5]">
-          Browse the food <ChevronRight size={16} aria-hidden="true" />
+          Browse the food <ChevronRight size={16} className="market-arrow" aria-hidden="true" />
         </span>
       </span>
     </Link>
@@ -106,8 +110,8 @@ export function MarketPicker({
   onSelect: (marketId: string) => void;
 }) {
   return (
-    <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Markets">
-      <li className="market-slot relative">
+    <ul className="spotlight grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Markets">
+      <li className="market-slot spotlight-item relative">
         <div className="market-card market-card-pick flex h-full min-h-[136px] flex-col justify-end p-4" data-selected={selected === ''}>
           <img className="market-art !object-contain !bg-plate" src={posterUrl('market-all')} alt="" width={240} height={240} data-loaded />
           <button type="button" className="market-select" aria-pressed={selected === ''} onClick={() => onSelect('')}>
@@ -165,7 +169,7 @@ function MarketPickerCard({
   return (
     <li
       ref={slot}
-      className={`market-slot relative ${open ? 'z-30' : ''}`}
+      className={`market-slot spotlight-item relative ${open ? 'z-30' : ''}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >

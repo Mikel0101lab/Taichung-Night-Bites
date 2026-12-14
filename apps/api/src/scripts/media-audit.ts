@@ -6,10 +6,12 @@
  *                                               -> also requests every image URL
  *   npm run media:audit -- --write docs/MEDIA_AUDIT.md
  *
- * Resolution order (same as the web app, components/Photo.tsx):
+ * Resolution order (same as the API's listingPhoto() and components/Photo.tsx):
  *   1. the listing's own cover photo uploaded by its Stall Owner
- *   2. the curated reference photo of its canonical dish
- *   3. the "Photo coming soon" placeholder
+ *   2. the stall's own reference photo (Menu_Item_Reference_Photo), so stalls
+ *      selling the same dish show different photos
+ *   3. the curated reference photo of its canonical dish
+ *   4. no photo: the dish cartoon (stall cards show the stall sign)
  *
  * Read-only: it never changes the database or any file except --write.
  */
@@ -19,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { config } from '../config.js';
 import { pool, select } from '../db.js';
 import { storedPath } from '../media.js';
-import { COVER_SUBQUERY, ELIGIBLE_OFFER } from '../sql/queries.js';
+import { COVER_SUBQUERY, ELIGIBLE_OFFER, LISTING_PHOTO_JOIN, listingPhoto } from '../sql/queries.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const arg = (name: string) => {
@@ -35,6 +37,8 @@ interface Row {
   market_name: string;
   cover_key: string | null;
   ref_photo: string | null;
+  /** 1 when ref_photo is the stall's own reference photo, not the dish's. */
+  own_ref: number;
 }
 
 async function ok(url: string) {
@@ -51,19 +55,19 @@ async function main() {
   const http = arg('--http');
   const rows = await select<Row>(
     `SELECT mi.menu_item_id, COALESCE(mi.display_name, d.dish_name) AS item_name, d.dish_name, s.stall_name, m.name AS market_name,
-            c.storage_key AS cover_key, rp.file_base AS ref_photo
+            c.storage_key AS cover_key, ${listingPhoto('file_base')} AS ref_photo, (lp.menu_item_id IS NOT NULL) AS own_ref
      FROM Menu_Item mi
      JOIN Stall s ON s.stall_id = mi.stall_id
      JOIN Market m ON m.market_id = s.market_id
      JOIN Dish d ON d.dish_id = mi.dish_id
      LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
-     LEFT JOIN Dish_Reference_Photo rp ON rp.dish_id = d.dish_id
+     ${LISTING_PHOTO_JOIN}
      WHERE ${ELIGIBLE_OFFER}
      ORDER BY d.dish_name, mi.menu_item_id`,
   );
 
   const problems: string[] = [];
-  const counts = { owner: 0, reference: 0, placeholder: 0 };
+  const counts = { owner: 0, stallRef: 0, dishRef: 0, none: 0 };
   const checked = new Set<string>();
   const missingDishes = new Map<string, number>();
 
@@ -75,13 +79,14 @@ async function main() {
       files.push(storedPath(r.cover_key, 'full'), storedPath(r.cover_key, 'thumb'));
       urls.push(`/api/media/${r.cover_key}`, `/api/media/${r.cover_key}?size=thumb`);
     } else if (r.ref_photo) {
-      counts.reference++;
+      if (Number(r.own_ref)) counts.stallRef++;
+      else counts.dishRef++;
       for (const size of [480, 1200]) {
         files.push(path.join(repoRoot, 'apps/web/public/images/dishes', `${r.ref_photo}-${size}.webp`));
         urls.push(`/images/dishes/${r.ref_photo}-${size}.webp`);
       }
     } else {
-      counts.placeholder++;
+      counts.none++;
       missingDishes.set(r.dish_name, (missingDishes.get(r.dish_name) ?? 0) + 1);
     }
     for (const f of files) {
@@ -100,7 +105,7 @@ async function main() {
   }
 
   const total = rows.length;
-  const withPhoto = counts.owner + counts.reference;
+  const withPhoto = counts.owner + counts.stallRef + counts.dishRef;
   const pct = (n: number) => (total ? ((100 * n) / total).toFixed(1) : '0.0');
   const lines = [
     '# Media audit',
@@ -108,13 +113,15 @@ async function main() {
     `Database: \`${config.db.database}\` · generated ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC by \`npm run media:audit\`` +
       (http ? ` with HTTP checks against ${http}` : ' (file checks only)'),
     '',
-    '| Public listings | Owner photo | Reference photo | Placeholder | Photo coverage |',
-    '|---:|---:|---:|---:|---:|',
-    `| ${total} | ${counts.owner} | ${counts.reference} | ${counts.placeholder} | ${withPhoto}/${total} (${pct(withPhoto)}%) |`,
+    '| Public listings | Owner photo | Stall reference photo | Dish reference photo | No photo (cartoon) | Photo coverage |',
+    '|---:|---:|---:|---:|---:|---:|',
+    `| ${total} | ${counts.owner} | ${counts.stallRef} | ${counts.dishRef} | ${counts.none} | ${withPhoto}/${total} (${pct(withPhoto)}%) |`,
     '',
     `Files and requests checked: ${checked.size}. Problems: ${problems.length}.`,
     '',
-    '## Listings still on the placeholder',
+    '## Listings without a photo',
+    '',
+    'They show the dish cartoon; stall cards show the stall sign.',
     '',
     missingDishes.size
       ? '| Dish | Public listings | Why |\n|---|---:|---|\n' +

@@ -20,7 +20,8 @@
 export const EASE = [0.22, 1, 0.36, 1] as const;
 export const EASE_IN = [0.4, 0, 1, 1] as const;
 
-export const DUR = { press: 0.12, control: 0.18, feedback: 0.22, sheet: 0.24, reveal: 0.32, entrance: 0.56 } as const;
+/** Update 3 adds page (page transitions: old page out in pageOut, new page in) and stagger (gap between cards that fall in one by one). */
+export const DUR = { press: 0.12, control: 0.18, feedback: 0.22, sheet: 0.24, reveal: 0.32, entrance: 0.56, page: 0.24, pageOut: 0.14, stagger: 0.04 } as const;
 
 export const MOTION = {
   /** Active underline under nav links and category tabs; star picks. */
@@ -29,6 +30,10 @@ export const MOTION = {
   feedback: { duration: DUR.feedback, ease: EASE },
   /** A cart row leaving after the server accepted the removal. */
   rowExit: { duration: DUR.feedback, ease: EASE_IN },
+  /** Update 3: the pill of a SegmentedControl or tab nav sliding to the new choice (a soft spring, no wobble). */
+  pill: { type: 'spring', stiffness: 520, damping: 40, mass: 0.7 },
+  /** Update 3: list rows moving to make room (Admin and Owner lists). */
+  layout: { type: 'spring', stiffness: 420, damping: 38, mass: 0.8 },
 } as const;
 
 export function prefersReducedMotion() {
@@ -44,65 +49,122 @@ function cartTarget() {
   return null;
 }
 
+/** How long the add-to-cart flight takes (ms); the header badge waits for it to land. */
+export const CART_FLIGHT_MS = 640;
+
 /**
- * Add-to-cart cue: a small copy of the dish photo (or a dot) glides from the
- * button's card to the header cart icon, then is removed. Purely decorative:
- * aria-hidden, pointer-events none, never focusable, skipped with reduced
- * motion, and cancelled at once if the source or the cart icon leaves the page.
- * Call only after the server accepted the add.
+ * The picture on the card an "Add to plan" button sits in: the dish photo
+ * if the card shows one, else the dish's cartoon. Mark any wrapper with
+ * data-plan-source when the button is not inside the card's li or article.
+ */
+export function cardPicture(from: HTMLElement | null): HTMLImageElement | null {
+  const card = from?.closest('[data-plan-source], li, article');
+  if (!card) return null;
+  const shown = (img: HTMLImageElement | null) => (img && img.getBoundingClientRect().width > 0 ? img : null);
+  return shown(card.querySelector<HTMLImageElement>('img.photo-img')) ?? shown(card.querySelector<HTMLImageElement>('img[data-illustration]'));
+}
+
+/** Restart a one-shot CSS animation class on an element. */
+function replay(el: Element | null | undefined, className: string) {
+  if (!el) return;
+  el.classList.remove(className);
+  void (el as HTMLElement).offsetWidth;
+  el.classList.add(className);
+}
+
+/**
+ * The plan arrived in the header cart (Update 3): the basket squashes and
+ * wiggles and a "+1" floats up, while the badge rolls to the new count
+ * (Layout's PlanLink holds the old number until the landing time).
+ */
+function cartArrived(target: HTMLElement) {
+  replay(target, 'cart-receive');
+  replay(target.querySelector('svg'), 'anim-basket');
+  const r = target.getBoundingClientRect();
+  const plus = document.createElement('span');
+  plus.className = 'plus-one is-fixed';
+  plus.textContent = '+1';
+  plus.setAttribute('aria-hidden', 'true');
+  Object.assign(plus.style, { left: `${r.left + r.width / 2}px`, top: `${r.top - 2}px` });
+  document.body.appendChild(plus);
+  window.setTimeout(() => plus.remove(), 1000);
+}
+
+/**
+ * Add-to-cart cue (Update 3): a 64px copy of the dish photo (or its
+ * cartoon) is tossed from the card into the header basket along an arc,
+ * tumbling a little and shrinking as it drops in; then the basket catches
+ * it (cartArrived). Purely decorative: aria-hidden, pointer-events none,
+ * never focusable, and cancelled at once if the cart icon leaves the page.
+ * Reduced motion: no flight and no bounce; the badge changes with a short
+ * tint and the toast still confirms. Call only after the server accepted
+ * the add.
  */
 export function flyToCart(from: HTMLElement | null) {
-  if (!from || prefersReducedMotion() || typeof document.body.animate !== 'function') return;
   const target = cartTarget();
-  if (!target) return;
-  const img = from.closest('[data-plan-source], li, article')?.querySelector<HTMLImageElement>('img.photo-img');
-  const source = img && img.getBoundingClientRect().width ? img : from;
+  if (!from || !target || prefersReducedMotion() || typeof document.body.animate !== 'function') return;
+  const picture = cardPicture(from);
+  const source = picture ?? from;
   const a = source.getBoundingClientRect();
   const b = target.getBoundingClientRect();
-  if (a.bottom < 0 || a.top > window.innerHeight) return; // source scrolled away: nothing to connect
-
-  const size = img === source ? 56 : 18;
-  const ghost = document.createElement(img === source ? 'img' : 'span');
-  if (ghost instanceof HTMLImageElement && img) {
-    ghost.src = img.currentSrc || img.src;
-    ghost.alt = '';
+  // The badge keeps its old number until the flight lands (or at once if nothing flies).
+  target.dataset.landingAt = String(performance.now() + CART_FLIGHT_MS);
+  if (a.bottom < 0 || a.top > window.innerHeight) {
+    target.dataset.landingAt = '0';
+    cartArrived(target);
+    return;
   }
-  ghost.setAttribute('aria-hidden', 'true');
-  ghost.className = 'fly-ghost';
-  Object.assign(ghost.style, {
-    width: `${size}px`,
-    height: `${size}px`,
-    left: `${a.left + a.width / 2 - size / 2}px`,
-    top: `${a.top + a.height / 2 - size / 2}px`,
-  });
-  document.body.appendChild(ghost);
 
-  const dx = b.left + b.width / 2 - (a.left + a.width / 2);
-  const dy = b.top + b.height / 2 - (a.top + a.height / 2);
-  const anim = ghost.animate(
+  const size = 64;
+  const ax = a.left + a.width / 2;
+  const ay = a.top + a.height / 2;
+  const dx = b.left + b.width / 2 - ax;
+  const dy = b.top + b.height / 2 - ay;
+  const wrap = document.createElement('div');
+  wrap.className = 'fly-ghost-wrap';
+  wrap.setAttribute('aria-hidden', 'true');
+  Object.assign(wrap.style, { left: `${ax - size / 2}px`, top: `${ay - size / 2}px`, width: `${size}px`, height: `${size}px` });
+  const ghost = document.createElement(picture ? 'img' : 'span');
+  ghost.className = 'fly-ghost';
+  if (ghost instanceof HTMLImageElement && picture) {
+    ghost.src = picture.currentSrc || picture.src;
+    ghost.alt = '';
+    if (!picture.classList.contains('photo-img')) ghost.dataset.art = '';
+  }
+  wrap.appendChild(ghost);
+  document.body.appendChild(wrap);
+
+  // Across at an even pace; up quickly to a point just above the basket, then a short drop into it.
+  const apex = Math.max(22, Math.min(ay, ay + dy) - Math.min(80, 24 + Math.abs(dx) * 0.12)) - ay;
+  const across = wrap.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${dx}px)` }], {
+    duration: CART_FLIGHT_MS,
+    easing: 'cubic-bezier(0.42, 0, 0.58, 1)',
+  });
+  const upDown = ghost.animate(
     [
-      { transform: 'translate(0, 0) scale(1)', opacity: 0.95 },
-      { transform: `translate(${dx * 0.55}px, ${dy * 0.55 - 24}px) scale(0.7)`, opacity: 0.9, offset: 0.6 },
-      { transform: `translate(${dx}px, ${dy}px) scale(0.25)`, opacity: 0.2 },
+      { transform: 'translateY(0) scale(1) rotate(0deg)', opacity: 1, easing: 'cubic-bezier(0.15, 0.75, 0.35, 1)' },
+      { transform: `translateY(${apex}px) scale(0.62) rotate(-18deg)`, opacity: 1, offset: 0.72, easing: 'cubic-bezier(0.55, 0, 0.9, 0.45)' },
+      { transform: `translateY(${dy}px) scale(0.26) rotate(22deg)`, opacity: 0.7 },
     ],
-    { duration: 340, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' },
+    { duration: CART_FLIGHT_MS },
   );
   let frame = 0;
   const watch = () => {
-    if (!target.isConnected) anim.cancel();
+    if (!target.isConnected) upDown.cancel();
     else frame = requestAnimationFrame(watch);
   };
   frame = requestAnimationFrame(watch);
-  const done = () => {
+  const cleanUp = () => {
     cancelAnimationFrame(frame);
-    ghost.remove();
-    target.classList.remove('cart-receive');
-    void target.offsetWidth; // restart the receive pulse
-    target.classList.add('cart-receive');
+    across.cancel();
+    wrap.remove();
   };
-  anim.onfinish = done;
-  anim.oncancel = () => {
-    cancelAnimationFrame(frame);
-    ghost.remove();
+  upDown.onfinish = () => {
+    cleanUp();
+    cartArrived(target);
+  };
+  upDown.oncancel = () => {
+    cleanUp();
+    target.dataset.landingAt = '0';
   };
 }

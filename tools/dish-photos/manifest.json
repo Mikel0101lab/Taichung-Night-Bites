@@ -23,10 +23,10 @@
   },
   {
    "dish_name": "Gua Bao",
-   "file_base": "gua-bao",
-   "commons_title": "File:Gua bao a València. 刈包.jpg",
-   "alt_text": "Gua bao: a folded steamed bun filled with braised pork belly, crushed peanuts and cilantro",
-   "note": "Photographed at a restaurant in Valencia, Spain; same dish."
+   "file_base": "gua-bao-taipei",
+   "commons_title": "File:Gua bao pork bun, Taipei, March 2026.jpg",
+   "alt_text": "Gua bao filled with braised pork, pickled greens and cilantro in a paper wrapper",
+   "note": "Photographed in Taipei. Replaces a photo showing two buns."
   },
   {
    "dish_name": "Bubble Milk Tea",
@@ -37,10 +37,10 @@
   },
   {
    "dish_name": "Scallion Pancake",
-   "file_base": "scallion-pancake",
-   "commons_title": "File:Plate of scallion pancakes.jpg",
-   "alt_text": "Flaky scallion pancakes on a white plate",
-   "note": "Photographed in New Orleans, USA; same dish."
+   "file_base": "scallion-pancake-dongmen",
+   "commons_title": "File:Food 蔥油餅, 東門餃子館, 台北 (14293598550).jpg",
+   "alt_text": "A flaky scallion pancake cut into wedges on a plate",
+   "note": "Photographed in Taipei. Replaces a photo showing several pancakes."
   },
   {
    "dish_name": "Pepper Bun",
@@ -79,10 +79,17 @@
   },
   {
    "dish_name": "Fried Chicken Cutlet",
-   "file_base": "fried-chicken-cutlet",
-   "commons_title": "File:Fried chicken steak at Shilin Market 20070729.jpg",
-   "alt_text": "Two large fried chicken cutlets on a grill rack at a night market",
-   "note": ""
+   "file_base": "fried-chicken-cutlet-pingxi",
+   "commons_title": "File:Fried chicken steak from Pingxi Sausage Chicken Steak 20150211.jpg",
+   "alt_text": "A large fried chicken cutlet with sauce, sesame and herbs on a plate",
+   "note": "Photographed on Pingxi Old Street, New Taipei. Replaces a photo showing two cutlets.",
+   "crop": {
+    "left": 0.03,
+    "top": 0.4,
+    "width": 0.84,
+    "height": 0.56
+   },
+   "crop_reason": "to cut out the shop's paper signs, QR code and Facebook notice around the plate"
   },
   {
    "dish_name": "Sausage in Sticky Rice",
@@ -106,18 +113,18 @@
    "note": "Tainan-style danzai noodles (minced-pork noodle soup with a shrimp), the closest licensed match."
   },
   {
-   "dish_name": "Winter Melon Tea",
-   "file_base": "winter-melon-tea",
-   "commons_title": "File:Winter melon punch (traditional wax gourd drink).jpg",
-   "alt_text": "A cup of amber winter melon tea",
-   "note": ""
-  },
-  {
    "dish_name": "Papaya Milk",
    "file_base": "papaya-milk",
    "commons_title": "File:Food 木瓜牛奶, 哈密瓜牛奶, 光華木瓜牛奶大王, 光華夜市, 高雄 (15747947605).jpg",
-   "alt_text": "Cups of pale orange papaya milk on a shop counter",
-   "note": ""
+   "alt_text": "Two cups of pale orange papaya milk on a table",
+   "note": "",
+   "crop": {
+    "left": 0.0,
+    "top": 0.44,
+    "width": 1.0,
+    "height": 0.56
+   },
+   "crop_reason": "to cut out the shop's sign on the wall and the person behind the counter"
   },
   {
    "dish_name": "Lemon Aiyu Jelly",
@@ -142,10 +149,10 @@
   },
   {
    "dish_name": "Spicy Hot Pot",
-   "file_base": "spicy-hot-pot",
-   "commons_title": "File:Food 海底撈, Haidilao, 台灣一號店, 台北 (23027076505).jpg",
-   "alt_text": "Red mala hot pot broth with dried chilies in a divided pot",
-   "note": "Shows a shared divided mala pot; the listings sell an individual pot."
+   "file_base": "spicy-hot-pot-malatang",
+   "commons_title": "File:甘肃兰州长风电器厂附近的一碗麻辣烫.jpg",
+   "alt_text": "A bowl of malatang in red chili broth with tofu, greens and meatballs",
+   "note": "Photographed in Lanzhou, China; an individual spicy hot pot like the listings sell. Replaces a shared divided pot."
   },
   {
    "dish_name": "Mango Shaved Ice",
@@ -181,28 +188,815 @@
    "commons_title": "File:Deep fried squid 001.jpg",
    "alt_text": "Crisp fried squid rings and pieces in a bowl",
    "note": ""
+  },
+  {
+   "dish_name": "Fried Shrimp Rolls",
+   "file_base": "fried-shrimp-rolls",
+   "commons_title": "File:【新竹美食】第一碗滷肉飯 (33472765661).jpg",
+   "alt_text": "Golden fried shrimp rolls on a plate",
+   "note": "Photographed at a restaurant in Hsinchu, Taiwan."
   }
  ],
  "unsourced": [
   {
-   "dish_name": "Fried Shrimp Rolls",
-   "reason": "Only licensed result was a shop sign, not the food."
-  },
-  {
    "dish_name": "Brown Sugar Pearl Milk",
-   "reason": "Licensed results were other drinks (a banana dessert, branded cheese-foam tea); none showed brown sugar pearl milk."
+   "reason": "Searched again for the master prompt (Commons in seven languages, Flickr): every licensed photo has a shop name printed big on the cup or shows another drink, and one Flickr photo's licence could not be trusted."
   },
   {
    "dish_name": "Taiwanese Pickled Cabbage",
-   "reason": "Every licensed result showed the cabbage as a side to stinky tofu, not on its own."
+   "reason": "Every licensed result showed the cabbage as a side to stinky tofu, not on its own, so the dish keeps its cartoon; one photo cropped to its pile of cabbage is used for one stall's listing in listing_photos."
   },
   {
    "dish_name": "Torched Beef Cubes",
-   "reason": "No licensed photo found under English or Chinese names."
+   "reason": "No licensed photo shows the night-market dish itself, so the dish keeps its cartoon; five close matches (seared beef cubes) are used for five stalls' listings in listing_photos."
   },
   {
    "dish_name": "Passion Fruit Green Tea",
-   "reason": "Licensed results were mooncakes and unrelated drinks."
+   "reason": "No licensed photo shows the dish itself, so the dish keeps its cartoon; two close matches (passion fruit tea) are used for two stalls' listings in listing_photos. A third candidate did not say which cup was the passion fruit tea and had a shop logo."
+  },
+  {
+   "dish_name": "Winter Melon Tea",
+   "reason": "No licensed photo shows the dish without a brand (coffee-chain and other branded cups, bottles), so the dish keeps its cartoon; one unbranded match and one cropped clear of the brand are used for two stalls' listings in listing_photos."
+  }
+ ],
+ "listing_photos": [
+  {
+   "dish_name": "Beef Noodle Soup",
+   "stall_name": "Tunghai Beef Noodle Bar",
+   "file_base": "beef-noodle-soup-2",
+   "commons_title": "File:Beef noodles made by myself.jpg",
+   "alt_text": "Beef noodle soup with beef chunks, noodles and leafy greens in a white bowl",
+   "note": "Home-made by the photographer; same dish."
+  },
+  {
+   "dish_name": "Beef Noodle Soup",
+   "stall_name": "Park Lane Beef Noodles",
+   "file_base": "beef-noodle-soup-3",
+   "commons_title": "File:TW 台湾 Taiwan 台北 Taipei shop 林东芳牛肉麵 Lin Dong Fang Beef Noodles March 2024 R12S 18.jpg",
+   "alt_text": "Beef noodle soup with beef slices and chopped scallions",
+   "note": "Photographed at a beef noodle shop in Taipei."
+  },
+  {
+   "dish_name": "Beef Noodle Soup",
+   "stall_name": "Fengjia Dumpling Lane",
+   "file_base": "beef-noodle-soup-4",
+   "commons_title": "File:Xiangyang beef noodles at Shibao Street, Hangtianqiao, Beijing (20210423173710).jpg",
+   "alt_text": "Spicy beef noodle soup with sliced beef and cilantro in chili broth",
+   "note": "Photographed in Beijing; a spicy beef noodle soup of the same kind."
+  },
+  {
+   "dish_name": "Popcorn Chicken",
+   "stall_name": "Old Lane Rice Bowls",
+   "file_base": "popcorn-chicken-2",
+   "commons_title": "File:Taiwanese fried chicken, Flushing, Queens, October 2025.jpg",
+   "alt_text": "Taiwanese popcorn chicken with fried basil in a takeaway box",
+   "note": "Photographed in New York, USA; same dish."
+  },
+  {
+   "dish_name": "Popcorn Chicken",
+   "stall_name": "Lantern Lane Fryer",
+   "file_base": "popcorn-chicken-3",
+   "commons_title": "File:Pine and Crane DTLA - taiwanese (jidori) popcorn chicken, July 2023.JPG",
+   "alt_text": "Popcorn chicken with fried basil leaves on a plate",
+   "note": "Photographed at a Taiwanese restaurant in Los Angeles, USA; same dish."
+  },
+  {
+   "dish_name": "Popcorn Chicken",
+   "stall_name": "Wenhua Crispy Co.",
+   "file_base": "popcorn-chicken-4",
+   "commons_title": "File:Day 180 Popcorn Chicken (7465147362).jpg",
+   "alt_text": "A small plate of golden popcorn chicken pieces",
+   "note": "Photographed in California, USA; same dish."
+  },
+  {
+   "dish_name": "Popcorn Chicken",
+   "stall_name": "Campus Corner Grill",
+   "file_base": "popcorn-chicken-5",
+   "commons_title": "File:Pine and Crane DTLA - taiwanese (jidori) popcorn chicken.jpg",
+   "alt_text": "A plate of crisp popcorn chicken pieces with fried basil",
+   "note": "Photographed at a Taiwanese restaurant in Los Angeles, USA; same dish."
+  },
+  {
+   "dish_name": "Fried Chicken Cutlet",
+   "stall_name": "Lantern Lane Fryer",
+   "file_base": "fried-chicken-cutlet-2",
+   "commons_title": "File:香雞排 (4247707943).jpg",
+   "alt_text": "A large fried chicken cutlet cut into pieces in a paper bag",
+   "note": ""
+  },
+  {
+   "dish_name": "Oyster Omelette",
+   "stall_name": "Old Shop Stinky Tofu Stand",
+   "file_base": "oyster-omelette-2",
+   "commons_title": "File:中崙蚵仔煎 (13476473235).jpg",
+   "alt_text": "Oyster omelette covered in sweet red sauce on a white plate",
+   "note": "Photographed at Zhonglun Market, Taipei."
+  },
+  {
+   "dish_name": "Oyster Omelette",
+   "stall_name": "Night Owl Omelettes",
+   "file_base": "oyster-omelette-3",
+   "commons_title": "File:Oyster omelette, Taipei, Taiwan. (8447333000) (2).jpg",
+   "alt_text": "Oyster omelette with red sauce on a plate, with chopsticks",
+   "note": "Photographed in Taipei."
+  },
+  {
+   "dish_name": "Stinky Tofu",
+   "stall_name": "Old Lane Rice Bowls",
+   "file_base": "stinky-tofu-2",
+   "commons_title": "File:Stinky tofu in Jioufen (4225586784).jpg",
+   "alt_text": "Fried stinky tofu cubes with pickled cabbage",
+   "note": "Photographed in Jiufen, New Taipei."
+  },
+  {
+   "dish_name": "Stinky Tofu",
+   "stall_name": "Old Shop Stinky Tofu Stand",
+   "file_base": "stinky-tofu-3",
+   "commons_title": "File:Food 南京七里香臭豆腐, 台北, 台灣, Taipei, Taiwan (33042223218).jpg",
+   "alt_text": "Fried stinky tofu with pickled cabbage and chili sauce on a plate",
+   "note": "Photographed in Taipei."
+  },
+  {
+   "dish_name": "Stinky Tofu",
+   "stall_name": "Red Lantern Mala Pot",
+   "file_base": "stinky-tofu-4",
+   "commons_title": "File:Close-up of Taiwanese stinky tofu in Yingge, New Taipei.jpg",
+   "alt_text": "Close-up of golden fried stinky tofu cubes",
+   "note": "Photographed in Yingge, New Taipei."
+  },
+  {
+   "dish_name": "Gua Bao",
+   "stall_name": "Dormitory Bao House",
+   "file_base": "gua-bao-2",
+   "commons_title": "File:Gua-bao by the Yuan Fang Guabao at Huaxi Street 2023-04-28 01.jpg",
+   "alt_text": "Gua bao with braised pork belly and pickled greens in a paper wrapper",
+   "note": "Photographed at a gua bao shop on Huaxi Street, Taipei."
+  },
+  {
+   "dish_name": "Gua Bao",
+   "stall_name": "Fengjia Firegrill",
+   "file_base": "gua-bao-3",
+   "commons_title": "File:Taiwanese burger .jpg",
+   "alt_text": "A takeaway gua bao with braised pork",
+   "note": ""
+  },
+  {
+   "dish_name": "Gua Bao",
+   "stall_name": "Park Lane Beef Noodles",
+   "file_base": "gua-bao-4",
+   "commons_title": "File:Gua Bao VLC - 1.jpeg",
+   "alt_text": "Gua bao filled with meat and shredded purple cabbage",
+   "note": "Photographed in Valencia, Spain; a variation of the same bun."
+  },
+  {
+   "dish_name": "Bubble Milk Tea",
+   "stall_name": "Leaf & Pearl Tea House",
+   "file_base": "bubble-milk-tea-2",
+   "commons_title": "File:Classic bubble tea.jpg",
+   "alt_text": "Bubble milk tea with tapioca pearls in a glass mug with a straw",
+   "note": "Photographed in Madrid, Spain; same drink."
+  },
+  {
+   "dish_name": "Bubble Milk Tea",
+   "stall_name": "Sugar Pearl Corner",
+   "file_base": "bubble-milk-tea-3",
+   "commons_title": "File:A bubble tea with tapioca pearls, July 2018.jpg",
+   "alt_text": "A cup of bubble milk tea with dark tapioca pearls and a crumb topping",
+   "note": ""
+  },
+  {
+   "dish_name": "Bubble Milk Tea",
+   "stall_name": "Midnight Tea Bar",
+   "file_base": "bubble-milk-tea-4",
+   "commons_title": "File:50 Lan Bubble Tea's Bubbles 20061226.jpg",
+   "alt_text": "Close-up of tapioca pearls at the bottom of a cup of milk tea",
+   "note": "Photographed in Taipei."
+  },
+  {
+   "dish_name": "Scallion Pancake",
+   "stall_name": "Bookbag Bites",
+   "file_base": "scallion-pancake-2",
+   "commons_title": "File:Green onion pancake.jpg",
+   "alt_text": "A round scallion pancake on a paper wrapper",
+   "note": "Bought from a street stall in Hsinchu, Taiwan."
+  },
+  {
+   "dish_name": "Scallion Pancake",
+   "stall_name": "Night Owl Omelettes",
+   "file_base": "scallion-pancake-3",
+   "commons_title": "File:Scallion pancake (4354349219).jpg",
+   "alt_text": "A scallion pancake frying in a pan",
+   "note": "Home-made by the photographers; same dish."
+  },
+  {
+   "dish_name": "Scallion Pancake",
+   "stall_name": "Fengjia Dumpling Lane",
+   "file_base": "scallion-pancake-4",
+   "commons_title": "File:Cong zhua bing.jpg",
+   "alt_text": "A flaky hand-pulled scallion pancake on a white plate",
+   "note": ""
+  },
+  {
+   "dish_name": "Pepper Bun",
+   "stall_name": "Bookbag Bites",
+   "file_base": "pepper-bun-2",
+   "commons_title": "File:Hujiao bing Taipei.jpg",
+   "alt_text": "Close-up of a baked pepper bun with a crisp crust",
+   "note": "Photographed in Taipei."
+  },
+  {
+   "dish_name": "Pepper Bun",
+   "stall_name": "Dormitory Bao House",
+   "file_base": "pepper-bun-3",
+   "commons_title": "File:Hujiaobing with filling.jpg",
+   "alt_text": "A pepper bun broken open to show the peppery pork and scallion filling",
+   "note": ""
+  },
+  {
+   "dish_name": "Grilled Squid",
+   "stall_name": "Campus Corner Grill",
+   "file_base": "grilled-squid-2",
+   "commons_title": "File:Close-up view of grilled neritic squid in Taipei after New Year's Eve 2015.jpg",
+   "alt_text": "Rows of small grilled squid on skewers",
+   "note": "Photographed in Taipei."
+  },
+  {
+   "dish_name": "Grilled Squid",
+   "stall_name": "Fengjia Firegrill",
+   "file_base": "grilled-squid-3",
+   "commons_title": "File:DFC 4127 Skewered grilled squid perfectly charred and ready from a bustling street food stall.jpg",
+   "alt_text": "Skewered grilled squid with grill marks at a street food stall",
+   "note": "Photographed in Thailand; same street food."
+  },
+  {
+   "dish_name": "Grilled Squid",
+   "stall_name": "Moonlit Steak Griddle",
+   "file_base": "grilled-squid-4",
+   "commons_title": "File:Ju Xiang Yuan Restaurant, Ottawa - Grilled Squid (6453787439).jpg",
+   "alt_text": "Grilled squid skewers glazed with sauce on a white plate",
+   "note": "Photographed at a restaurant in Ottawa, Canada; same dish."
+  },
+  {
+   "dish_name": "Grilled Squid",
+   "stall_name": "Wenhua Steak Cart",
+   "file_base": "grilled-squid-5",
+   "commons_title": "File:Ikayaki (7629347178).jpg",
+   "alt_text": "A whole grilled squid, scored and glazed, on a tray",
+   "note": "Described on Commons as Japanese ika-yaki; the same whole grilled squid."
+  },
+  {
+   "dish_name": "Grilled Squid",
+   "stall_name": "Schoolgate Sausage Grill",
+   "file_base": "grilled-squid-6",
+   "commons_title": "File:Street Food - Ikayaki.jpg",
+   "alt_text": "Whole glazed squid grilling at a street food stall",
+   "note": "Photographed in Tokyo, Japan; the same whole grilled squid."
+  },
+  {
+   "dish_name": "Peanut Ice Cream Roll",
+   "stall_name": "Sugar Pearl Corner",
+   "file_base": "peanut-ice-cream-roll-2",
+   "commons_title": "File:Azhu peanut ice cream roll 九份阿珠雪在燒 jiufen (2025) - img 05.jpg",
+   "alt_text": "Two halves of a peanut ice cream roll in a thin wrapper, held in hand",
+   "note": "Photographed in Jiufen, New Taipei."
+  },
+  {
+   "dish_name": "Peanut Ice Cream Roll",
+   "stall_name": "Night Owl Omelettes",
+   "file_base": "peanut-ice-cream-roll-3",
+   "commons_title": "File:Huashenchuanbingcilin.JPG",
+   "alt_text": "A peanut ice cream roll wrapped in a thin crepe",
+   "note": ""
+  },
+  {
+   "dish_name": "Braised Pork Rice",
+   "stall_name": "Old Lane Rice Bowls",
+   "file_base": "braised-pork-rice-2",
+   "commons_title": "File:Braised pork rice in Taichung.jpg",
+   "alt_text": "A bowl of braised pork rice with side dishes",
+   "note": "Photographed at the Second Market in Taichung."
+  },
+  {
+   "dish_name": "Braised Pork Rice",
+   "stall_name": "Dormitory Bao House",
+   "file_base": "braised-pork-rice-3",
+   "commons_title": "File:客家滷肉飯.jpg",
+   "alt_text": "Braised minced pork over white rice",
+   "note": "Photographed in Taoyuan, Taiwan."
+  },
+  {
+   "dish_name": "Braised Pork Rice",
+   "stall_name": "Park Lane Beef Noodles",
+   "file_base": "braised-pork-rice-4",
+   "commons_title": "File:Braised Pork Rice Bowl - Noodles Street 2025-10-15.jpg",
+   "alt_text": "Braised pork over rice in a blue-patterned bowl",
+   "note": ""
+  },
+  {
+   "dish_name": "Sweet Potato Balls",
+   "stall_name": "Lantern Lane Fryer",
+   "file_base": "sweet-potato-balls-2",
+   "commons_title": "File:IMG E0255 08.jpg",
+   "alt_text": "Golden sweet potato balls in a paper bag",
+   "note": "Photographed at Gongguan Night Market, Taipei."
+  },
+  {
+   "dish_name": "Sweet Potato Balls",
+   "stall_name": "Midnight Tea Bar",
+   "file_base": "sweet-potato-balls-3",
+   "commons_title": "File:QQボール.jpg",
+   "alt_text": "Purple and yellow fried sweet potato balls",
+   "note": ""
+  },
+  {
+   "dish_name": "Fried Shrimp Rolls",
+   "stall_name": "Bookbag Bites",
+   "file_base": "fried-shrimp-rolls-2",
+   "commons_title": "File:2010-02-19 Chou's Shrimp Rolls in Tainan.jpg",
+   "alt_text": "A fried shrimp roll cut open to show the shrimp filling",
+   "note": "Photographed at a shrimp roll shop in Tainan."
+  },
+  {
+   "dish_name": "Fried Shrimp Rolls",
+   "stall_name": "Wenhua Crispy Co.",
+   "file_base": "fried-shrimp-rolls-3",
+   "commons_title": "File:Hay cho in Singapore - 20140214.jpg",
+   "alt_text": "Pieces of deep-fried prawn roll with chili dipping sauce",
+   "note": "Photographed in Singapore; a close relative of the Taiwanese shrimp roll."
+  },
+  {
+   "dish_name": "Sausage in Sticky Rice",
+   "stall_name": "Old Lane Rice Bowls",
+   "file_base": "sausage-in-sticky-rice-2",
+   "commons_title": "File:Dachang Bao Xiaochang (大腸包小腸 Small Sausage in Big Sausage) (8446244651).jpg",
+   "alt_text": "A pork sausage tucked into a grilled sticky rice sausage, in a paper bag",
+   "note": ""
+  },
+  {
+   "dish_name": "Sausage in Sticky Rice",
+   "stall_name": "Schoolgate Sausage Grill",
+   "file_base": "sausage-in-sticky-rice-3",
+   "commons_title": "File:Small sausage in large sausage 2004-09-05.jpg",
+   "alt_text": "A pork sausage and a sticky rice sausage on a charcoal grill",
+   "note": ""
+  },
+  {
+   "dish_name": "Grilled Corn",
+   "stall_name": "Campus Corner Grill",
+   "file_base": "grilled-corn-2",
+   "commons_title": "File:Grilled Corn with Green Chilli.jpg",
+   "alt_text": "A glazed, charred corn cob on its husk",
+   "note": "Photographed in Nepal; no licensed photo of the Taiwanese soy-glazed style was found."
+  },
+  {
+   "dish_name": "Grilled Corn",
+   "stall_name": "Fengjia Firegrill",
+   "file_base": "grilled-corn-3",
+   "commons_title": "File:Grilled corn on the cob (48286496447).jpg",
+   "alt_text": "Close-up of a grilled corn cob with charred kernels",
+   "note": ""
+  },
+  {
+   "dish_name": "Grilled Corn",
+   "stall_name": "Schoolgate Sausage Grill",
+   "file_base": "grilled-corn-4",
+   "commons_title": "File:Grilled corn 2024.jpg",
+   "alt_text": "A charred corn cob in its burnt husk on a plate",
+   "note": ""
+  },
+  {
+   "dish_name": "Torched Beef Cubes",
+   "stall_name": "Campus Corner Grill",
+   "file_base": "torched-beef-cubes-2",
+   "commons_title": "File:田园澳洲骰子牛肉.jpg",
+   "alt_text": "Seared beef cubes on a sizzling plate with vegetables and dipping sauces",
+   "note": "Photographed at a restaurant in China; the closest licensed match to torched beef cubes."
+  },
+  {
+   "dish_name": "Braised Pork Noodles",
+   "stall_name": "Old Lane Rice Bowls",
+   "file_base": "braised-pork-noodles-2",
+   "commons_title": "File:Food 肉燥乾麵, 楊排骨酥麵, 西門町楊排骨酥麵, 台北 (13918175487).jpg",
+   "alt_text": "Dry noodles topped with braised minced pork and a braised egg in a red bowl",
+   "note": "Photographed in Taipei."
+  },
+  {
+   "dish_name": "Braised Pork Noodles",
+   "stall_name": "Dormitory Bao House",
+   "file_base": "braised-pork-noodles-3",
+   "commons_title": "File:DuSiaoYue danzai noodle by Prince Roy in Tainan, Taiwan.jpg",
+   "alt_text": "Danzai noodle soup with braised minced pork, a shrimp and cilantro",
+   "note": "Photographed in Tainan."
+  },
+  {
+   "dish_name": "Papaya Milk",
+   "stall_name": "Midnight Tea Bar",
+   "file_base": "papaya-milk-2",
+   "commons_title": "File:Batido de papaya.jpg",
+   "alt_text": "A glass of papaya smoothie next to a halved papaya",
+   "note": "A papaya smoothie; the closest licensed match without a shop logo."
+  },
+  {
+   "dish_name": "Lemon Aiyu Jelly",
+   "stall_name": "Sugar Pearl Corner",
+   "file_base": "lemon-aiyu-jelly-2",
+   "commons_title": "File:Aiyu jelly by abon in Taiwan.jpg",
+   "alt_text": "Aiyu jelly with lemon juice and a lemon wedge in a bowl",
+   "note": ""
+  },
+  {
+   "dish_name": "Lemon Aiyu Jelly",
+   "stall_name": "Leaf & Pearl Tea House",
+   "file_base": "lemon-aiyu-jelly-3",
+   "commons_title": "File:Aiyu jelly with Osmanthus and pineapple.jpg",
+   "alt_text": "A bowl of aiyu jelly with crushed ice, osmanthus and pineapple",
+   "note": "Photographed in Tainan."
+  },
+  {
+   "dish_name": "Lemon Aiyu Jelly",
+   "stall_name": "Little Lantern Ice",
+   "file_base": "lemon-aiyu-jelly-4",
+   "commons_title": "File:Aiyu jelly by abon.jpg",
+   "alt_text": "Close-up of clear aiyu jelly with candied roselle",
+   "note": ""
+  },
+  {
+   "dish_name": "Night Market Steak",
+   "stall_name": "Schoolgate Sausage Grill",
+   "file_base": "night-market-steak-2",
+   "commons_title": "File:IXS 5703 Taiwanese steak.jpg",
+   "alt_text": "Iron-plate steak with noodles, black pepper sauce and a fried egg",
+   "note": "Photographed in Taipei."
+  },
+  {
+   "dish_name": "Night Market Steak",
+   "stall_name": "Moonlit Steak Griddle",
+   "file_base": "night-market-steak-3",
+   "commons_title": "File:20260704 213219 Night Market Steak.jpg",
+   "alt_text": "Night market steak in dark pepper sauce on a hot iron plate",
+   "note": "Photographed in Taichung."
+  },
+  {
+   "dish_name": "Night Market Steak",
+   "stall_name": "Wenhua Steak Cart",
+   "file_base": "night-market-steak-4",
+   "commons_title": "File:HotMetalPlateMeal-Steak.jpg",
+   "alt_text": "Steak with noodles and vegetables on a hot iron plate",
+   "note": "A Hong Kong hot-plate meal; the same style as Taiwanese night market steak."
+  },
+  {
+   "dish_name": "Spicy Hot Pot",
+   "stall_name": "Midnight Mala Pot",
+   "file_base": "spicy-hot-pot-2",
+   "commons_title": "File:Spicy Hot Pot.jpg",
+   "alt_text": "An individual bowl of spicy hot pot with tofu, fish balls and greens",
+   "note": "Photographed in South Korea; same dish."
+  },
+  {
+   "dish_name": "Spicy Hot Pot",
+   "stall_name": "Red Lantern Mala Pot",
+   "file_base": "spicy-hot-pot-3",
+   "commons_title": "File:Food 雙味鴛鴦鍋, 絕選辣味鍋, 養身白味鍋, 老四川巴蜀麻辣燙, 台北 (17243781439).jpg",
+   "alt_text": "Red mala broth with scallions and chilies in a bowl",
+   "note": "Photographed in Taipei."
+  },
+  {
+   "dish_name": "Spicy Hot Pot",
+   "stall_name": "Tunghai Beef Noodle Bar",
+   "file_base": "spicy-hot-pot-4",
+   "commons_title": "File:Malatang 2026-09-19 1.jpg",
+   "alt_text": "A bowl of spicy malatang with corn, broccoli and noodles",
+   "note": ""
+  },
+  {
+   "dish_name": "Mango Shaved Ice",
+   "stall_name": "Yizhong Ice Lab",
+   "file_base": "mango-shaved-ice-2",
+   "commons_title": "File:Mango shaved ice Taipei.jpg",
+   "alt_text": "Mango shaved ice topped with a scoop of mango ice cream",
+   "note": "Photographed in Taipei."
+  },
+  {
+   "dish_name": "Mango Shaved Ice",
+   "stall_name": "Fengjia Snow Ice",
+   "file_base": "mango-shaved-ice-3",
+   "commons_title": "File:Mango shaved ice Yancheng Kaohsiung.jpg",
+   "alt_text": "Shaved ice with mango cubes",
+   "note": "Photographed in Kaohsiung."
+  },
+  {
+   "dish_name": "Mango Shaved Ice",
+   "stall_name": "Little Lantern Ice",
+   "file_base": "mango-shaved-ice-4",
+   "commons_title": "File:冰讃芒果雪花冰.jpg",
+   "alt_text": "Snow ice heaped with fresh mango cubes",
+   "note": "Photographed in Taipei."
+  },
+  {
+   "dish_name": "Pan-fried Buns",
+   "stall_name": "Bookbag Bites",
+   "file_base": "pan-fried-buns-2",
+   "commons_title": "File:Taipei shilin shuijianbao.jpg",
+   "alt_text": "Pan-fried pork buns with scallions on a steamer rack",
+   "note": "Photographed in Shilin, Taipei."
+  },
+  {
+   "dish_name": "Pan-fried Buns",
+   "stall_name": "Fengjia Dumpling Lane",
+   "file_base": "pan-fried-buns-3",
+   "commons_title": "File:Shengjian Mantou on a Pan.jpg",
+   "alt_text": "Pan-fried buns sprinkled with scallions in a small pan",
+   "note": ""
+  },
+  {
+   "dish_name": "Pan-fried Buns",
+   "stall_name": "Tunghai Beef Noodle Bar",
+   "file_base": "pan-fried-buns-4",
+   "commons_title": "File:Sheng Jian Bao at Xiao Yang Sheng Jian in Shanghai China.jpg",
+   "alt_text": "A plate of pan-fried buns with sesame and scallions",
+   "note": "Photographed in Shanghai; the Shanghai version of the same bun."
+  },
+  {
+   "dish_name": "Xiaolongbao",
+   "stall_name": "Fengjia Dumpling Lane",
+   "file_base": "xiaolongbao-2",
+   "commons_title": "File:Xiao long bao by VirtualErn in Taipei.jpg",
+   "alt_text": "Xiaolongbao soup dumplings in a bamboo steamer",
+   "note": "Photographed in Taipei."
+  },
+  {
+   "dish_name": "Xiaolongbao",
+   "stall_name": "Tunghai Beef Noodle Bar",
+   "file_base": "xiaolongbao-3",
+   "commons_title": "File:Xiaolongbao by Miya.m in YongKang Street, Taipei.jpg",
+   "alt_text": "A steamer basket of xiaolongbao",
+   "note": "Photographed on Yongkang Street, Taipei."
+  },
+  {
+   "dish_name": "Xiaolongbao",
+   "stall_name": "Park Lane Beef Noodles",
+   "file_base": "xiaolongbao-4",
+   "commons_title": "File:Xiao Long Bao by FHKE.jpg",
+   "alt_text": "A single xiaolongbao in a small bamboo steamer",
+   "note": ""
+  },
+  {
+   "dish_name": "Grilled Taiwanese Sausage",
+   "stall_name": "Schoolgate Sausage Grill",
+   "file_base": "grilled-taiwanese-sausage-2",
+   "commons_title": "File:Grilled bone sausage in front of Carton King in Taichung.jpg",
+   "alt_text": "Taiwanese sausages grilling on skewers",
+   "note": "Photographed in Taichung."
+  },
+  {
+   "dish_name": "Grilled Taiwanese Sausage",
+   "stall_name": "Campus Corner Grill",
+   "file_base": "grilled-taiwanese-sausage-3",
+   "commons_title": "File:2012-11-19 grilled sausages at the Shilin night market.jpg",
+   "alt_text": "Grilled Taiwanese sausages at a night market stall",
+   "note": "Photographed at Shilin Night Market, Taipei."
+  },
+  {
+   "dish_name": "Grilled Taiwanese Sausage",
+   "stall_name": "Wenhua Steak Cart",
+   "file_base": "grilled-taiwanese-sausage-4",
+   "commons_title": "File:烤香腸.JPG",
+   "alt_text": "Taiwanese sausages on a charcoal grill, turned with tongs",
+   "note": "Photographed in Hsinchu County, Taiwan."
+  },
+  {
+   "dish_name": "Fried Squid",
+   "stall_name": "Lantern Lane Fryer",
+   "file_base": "fried-squid-2",
+   "commons_title": "File:Giant Squid.jpg",
+   "alt_text": "Large pieces of battered fried squid on a tray",
+   "note": ""
+  },
+  {
+   "dish_name": "Fried Squid",
+   "stall_name": "Midnight Mala Pot",
+   "file_base": "fried-squid-3",
+   "commons_title": "File:Squid Tentacle.jpg",
+   "alt_text": "Crisp fried squid tentacles on a draining rack",
+   "note": ""
+  },
+  {
+   "dish_name": "Fried Squid",
+   "stall_name": "Moonlit Steak Griddle",
+   "file_base": "fried-squid-4",
+   "commons_title": "File:Deep-fried squid with garlic.jpg",
+   "alt_text": "Fried squid rings with fried garlic and chili sauce",
+   "note": "Photographed in Thailand; same dish."
+  },
+  {
+   "dish_name": "Fried Squid",
+   "stall_name": "Red Lantern Mala Pot",
+   "file_base": "fried-squid-5",
+   "commons_title": "File:Geso karaage by kaex0r.jpg",
+   "alt_text": "Fried squid tentacles on a plate",
+   "note": "Photographed in Japan; same dish."
+  },
+  {
+   "dish_name": "Passion Fruit Green Tea",
+   "stall_name": "Yizhong Ice Lab",
+   "file_base": "passion-fruit-green-tea-2",
+   "commons_title": "File:Passion fruit tea.jpg",
+   "alt_text": "Jugs of passion fruit tea on a counter",
+   "note": "Passion fruit tea; the closest licensed match."
+  },
+  {
+   "dish_name": "Passion Fruit Green Tea",
+   "stall_name": "Little Lantern Ice",
+   "file_base": "passion-fruit-green-tea-3",
+   "commons_title": "File:Passionfruit tea 🍵.jpg",
+   "alt_text": "Small cups of passion fruit tea on a tray",
+   "note": "Passion fruit tea; the closest licensed match."
+  },
+  {
+   "dish_name": "Fried Chicken Cutlet",
+   "stall_name": "Moonlit Steak Griddle",
+   "file_base": "fried-chicken-cutlet-3",
+   "commons_title": "File:高雄哈瑪星-林媽媽香雞排 (4742860596).jpg",
+   "alt_text": "A fried chicken cutlet cut into strips on a plate",
+   "note": "Photographed at a chicken cutlet stall in Hamasen, Kaohsiung."
+  },
+  {
+   "dish_name": "Winter Melon Tea",
+   "stall_name": "Leaf & Pearl Tea House",
+   "file_base": "winter-melon-tea-2",
+   "commons_title": "File:White Gourd and White Gourd Drink.JPG",
+   "alt_text": "A cup of winter melon tea in front of a whole winter melon at a drink stall",
+   "note": "The melon carries a handwritten name and price label, not a brand logo."
+  },
+  {
+   "dish_name": "Torched Beef Cubes",
+   "stall_name": "Fengjia Firegrill",
+   "file_base": "torched-beef-cubes-3",
+   "commons_title": "File:TW 台湾 Taiwan 台北 Taipei 西堤牛排 Tasty Steak Restaurant March 2024 R12S 657.jpg",
+   "alt_text": "Seared beef cubes on a sizzling iron plate",
+   "note": "Seared beef cubes at a steak restaurant in Taipei; the closest licensed match, like the other beef cubes photo. The bottom strip is trimmed to remove the camera date stamp.",
+   "crop_bottom": 0.07
+  },
+  {
+   "dish_name": "Torched Beef Cubes",
+   "stall_name": "Wenhua Steak Cart",
+   "file_base": "torched-beef-cubes-4",
+   "commons_title": "File:Pan-fried Beef Cube.jpg",
+   "alt_text": "Seared beef cubes with garlic on a white plate",
+   "note": "Pan-fried beef cubes with garlic cloves, the closest licensed match for the night-market dish.",
+   "crop": {
+    "left": 0.12,
+    "top": 0.35,
+    "width": 0.76,
+    "height": 0.46
+   },
+   "crop_reason": "to cut out the restaurant name printed on the plate rim"
+  },
+  {
+   "dish_name": "Torched Beef Cubes",
+   "stall_name": "Moonlit Steak Griddle",
+   "file_base": "torched-beef-cubes-5",
+   "commons_title": "File:プチハウス1500円サイコロステーキ - panoramio.jpg",
+   "alt_text": "Beef cubes in sauce on a sizzling iron plate with potatoes and greens",
+   "note": "Diced steak (saikoro steak) on a sizzling plate, part of a set meal in Japan; the closest licensed match.",
+   "crop": {
+    "left": 0.3,
+    "top": 0.05,
+    "width": 0.7,
+    "height": 0.57
+   },
+   "crop_reason": "to keep only the sizzling plate, leaving out the soup, salad, bread and wine glass of the set meal"
+  },
+  {
+   "dish_name": "Torched Beef Cubes",
+   "stall_name": "Schoolgate Sausage Grill",
+   "file_base": "torched-beef-cubes-6",
+   "commons_title": "File:Beef Saikoro diced beef17.jpg",
+   "artist_if_missing": "Valenzuela400",
+   "alt_text": "Seared beef cubes on a skewer on a slate plate",
+   "note": "Diced beef cube skewer; the closest licensed match. The Commons author field is empty: the file page marks it as the uploader's own work, so the uploader is credited."
+  },
+  {
+   "dish_name": "Fried Chicken Cutlet",
+   "stall_name": "Wenhua Steak Cart",
+   "file_base": "fried-chicken-cutlet-4",
+   "commons_title": "File:Simple Chicken Fillet with Rice in Guanshan Township, Taitung.jpg",
+   "alt_text": "A fried chicken cutlet cut into pieces in a paper box",
+   "note": "A fried chicken fillet from a shop in Guanshan, Taitung (the rice is underneath).",
+   "crop": {
+    "left": 0.1,
+    "top": 0.19,
+    "width": 0.8,
+    "height": 0.78
+   },
+   "crop_reason": "to cut out the printing on the box lid"
+  },
+  {
+   "dish_name": "Fried Chicken Cutlet",
+   "stall_name": "Schoolgate Sausage Grill",
+   "file_base": "fried-chicken-cutlet-5",
+   "commons_title": "File:San Lok Street HOT-STAR Large Fried Chicken food 26-01-2026.jpg",
+   "alt_text": "A whole large fried chicken cutlet in a paper bag",
+   "note": "A large fried chicken cutlet from a Taiwanese chain's shop in Hong Kong.",
+   "crop": {
+    "left": 0.2,
+    "top": 0.668,
+    "width": 0.78,
+    "height": 0.312
+   },
+   "crop_reason": "to cut out the shop name printed on the bag"
+  },
+  {
+   "dish_name": "Papaya Milk",
+   "stall_name": "Little Lantern Ice",
+   "file_base": "papaya-milk-3",
+   "flickr": {
+    "page": "https://www.flickr.com/photos/joyosity/14473091451/",
+    "title": "Papaya milk",
+    "image": "https://live.staticflickr.com/3911/14473091451_b13b76e6cb_h.jpg",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/",
+    "artist": "Joy",
+    "width": 1600,
+    "height": 1600
+   },
+   "alt_text": "A glass of papaya milk with a striped straw",
+   "note": "Home-made papaya milk (from the photographer's cooking blog). The same glass as papaya-milk-4, photographed at an angle."
+  },
+  {
+   "dish_name": "Papaya Milk",
+   "stall_name": "Yizhong Ice Lab",
+   "file_base": "papaya-milk-4",
+   "flickr": {
+    "page": "https://www.flickr.com/photos/joyosity/14289875768/",
+    "title": "Papaya milk",
+    "image": "https://live.staticflickr.com/3845/14289875768_0c17bb211d_h.jpg",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/",
+    "artist": "Joy",
+    "width": 1600,
+    "height": 1600
+   },
+   "alt_text": "A glass of papaya milk with a straw, seen from straight above",
+   "note": "Home-made papaya milk (from the photographer's cooking blog). The same glass as papaya-milk-3, photographed from straight above."
+  },
+  {
+   "dish_name": "Taiwanese Pickled Cabbage",
+   "stall_name": "Old Shop Stinky Tofu Stand",
+   "file_base": "taiwanese-pickled-cabbage-2",
+   "commons_title": "File:2015-09-26 台東 ( 壹加壹蛋餅 琵琶湖 池上豆皮 臭豆腐 晨霄 ) (21805881021).jpg",
+   "download_width": 1920,
+   "alt_text": "A pile of Taiwanese pickled cabbage beside fried stinky tofu",
+   "note": "Pickled cabbage served with stinky tofu in Taitung.",
+   "crop": {
+    "left": 0.0,
+    "top": 0.36,
+    "width": 0.42,
+    "height": 0.64
+   },
+   "crop_reason": "to keep the pickled cabbage, leaving out most of the stinky tofu"
+  },
+  {
+   "dish_name": "Winter Melon Tea",
+   "stall_name": "Hilltop Tea Cart",
+   "file_base": "winter-melon-tea-3",
+   "commons_title": "File:Winter melon punch (traditional wax gourd drink).jpg",
+   "alt_text": "A clear cup of amber winter melon tea on a wooden table",
+   "note": "Winter melon tea (wax gourd drink) in a clear cup.",
+   "crop": {
+    "left": 0.0,
+    "top": 0.1,
+    "width": 0.68,
+    "height": 0.85
+   },
+   "crop_reason": "to cut out the coffee chain's name printed on the cup"
+  }
+ ],
+ "listing_dish_photo": [
+  {
+   "dish_name": "Bubble Milk Tea",
+   "stall_name": "Hilltop Tea Cart",
+   "note": "The dish's own photo, given to the one stall that had no photo of its own."
+  },
+  {
+   "dish_name": "Fried Chicken Cutlet",
+   "stall_name": "Wenhua Crispy Co.",
+   "note": "The dish's own photo, given to one stall that had no photo of its own."
+  },
+  {
+   "dish_name": "Fried Shrimp Rolls",
+   "stall_name": "Night Owl Omelettes",
+   "note": "The dish's own photo, given to the one stall that had no photo of its own."
+  },
+  {
+   "dish_name": "Lemon Aiyu Jelly",
+   "stall_name": "Yizhong Ice Lab",
+   "note": "The dish's own photo, given to the one stall that had no photo of its own."
+  },
+  {
+   "dish_name": "Papaya Milk",
+   "stall_name": "Fengjia Snow Ice",
+   "note": "The dish's own photo, given to one stall that had no photo of its own."
   }
  ]
 }

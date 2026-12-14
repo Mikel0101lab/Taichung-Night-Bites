@@ -45,6 +45,9 @@ export async function coverage(conn: Connection): Promise<Coverage> {
   const hasRefTable = await one(
     `SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'Dish_Reference_Photo'`,
   );
+  const hasListingTable = await one(
+    `SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'Menu_Item_Reference_Photo'`,
+  );
   const [markets] = await conn.query<RowDataPacket[]>(
     `SELECT m.name AS market,
             (SELECT COUNT(*) FROM Stall s WHERE s.market_id = m.market_id AND s.status = 'approved') AS stalls,
@@ -67,7 +70,8 @@ export async function coverage(conn: Connection): Promise<Coverage> {
     publicOffersWithPhoto: await one(
       `SELECT COUNT(*) AS n FROM Menu_Item mi JOIN Stall s ON s.stall_id = mi.stall_id
        WHERE ${ELIGIBLE} AND (EXISTS (SELECT 1 FROM Menu_Item_Image i WHERE i.menu_item_id = mi.menu_item_id)
-         ${hasRefTable ? 'OR EXISTS (SELECT 1 FROM Dish_Reference_Photo rp WHERE rp.dish_id = mi.dish_id)' : ''})`,
+         ${hasRefTable ? 'OR EXISTS (SELECT 1 FROM Dish_Reference_Photo rp WHERE rp.dish_id = mi.dish_id)' : ''}
+         ${hasListingTable ? 'OR EXISTS (SELECT 1 FROM Menu_Item_Reference_Photo lp WHERE lp.menu_item_id = mi.menu_item_id AND lp.dish_id = mi.dish_id)' : ''})`,
     ),
     markets: markets as Coverage['markets'],
   };

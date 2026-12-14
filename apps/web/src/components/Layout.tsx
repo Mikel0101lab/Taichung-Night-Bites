@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import * as Dialog from '@radix-ui/react-dialog';
+import { Link, NavLink } from './AppLink';
+import { useSectionTitle } from '../lib/pageTitle';
 import { motion } from 'motion/react';
 import { Mail, MapPin, Menu, Navigation, Phone, ShoppingBasket, UserRound, X } from 'lucide-react';
 import { useAuth } from '../lib/auth';
@@ -96,22 +98,37 @@ function PlanLink() {
   const { user } = useAuth();
   const { state } = useCart();
   const count = user ? (state?.item_count ?? 0) : 0;
+  const link = useRef<HTMLAnchorElement>(null);
+  // The badge keeps the old number while an added dish flies here (flyToCart sets the landing time).
+  const [shown, setShown] = useState(count);
+  useEffect(() => {
+    if (shown === count) return;
+    const wait = Number(link.current?.dataset.landingAt ?? 0) - performance.now();
+    if (count > shown && wait > 0) {
+      const timer = window.setTimeout(() => setShown(count), wait);
+      return () => window.clearTimeout(timer);
+    }
+    setShown(count);
+  }, [count, shown]);
   return (
     <NavLink
+      ref={link}
       to="/plan"
       className={({ isActive }) => `icon-btn relative ${isActive ? 'bg-raised' : ''}`}
       data-cart-target
+      // Screen readers hear the real count at once.
       aria-label={count ? `Snack plan, ${count} ${count === 1 ? 'item' : 'items'}` : 'Snack plan'}
       title="Snack plan"
     >
       <ShoppingBasket size={21} aria-hidden="true" />
-      {count > 0 && (
-        <span
-          key={count}
-          className="anim-pop tabular absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[0.7rem] font-bold text-on-accent"
-          aria-hidden="true"
-        >
-          {count > 99 ? '99+' : count}
+      {shown > 0 && (
+        <span className="cart-badge-box absolute -top-0.5 -right-0.5" aria-hidden="true">
+          <span
+            key={shown}
+            className="cart-badge tabular flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[0.7rem] font-bold text-on-accent"
+          >
+            {shown > 99 ? '99+' : shown}
+          </span>
         </span>
       )}
     </NavLink>
@@ -194,6 +211,7 @@ function MobileMenu() {
                   <NavLink
                     to={l.to}
                     end={l.to === '/'}
+                    viewTransition={false}
                     className={({ isActive }) =>
                       `flex min-h-12 items-center rounded-2xl px-4 text-lg font-semibold ${isActive ? 'bg-accent-soft text-accent' : 'hover:bg-raised'}`
                     }
@@ -221,7 +239,7 @@ function Header() {
   }, []);
   return (
     <header
-      className={`sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur-md transition-shadow duration-200 ${
+      className={`site-header sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur-md transition-shadow duration-200 ${
         scrolled ? 'shadow-[0_6px_18px_-12px_rgb(43_34_28/0.25)]' : ''
       }`}
     >
@@ -345,16 +363,19 @@ function Footer() {
   );
 }
 
-/** Scroll to top and move focus to the page heading after navigation. */
+/**
+ * Move focus to the new page's heading after navigation, so screen readers
+ * announce it. Scrolling is ScrollRestoration's job (main.tsx).
+ */
 function RouteFocus() {
   const { pathname } = useLocation();
-  const first = useRef(true);
+  const previous = useRef(pathname);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    window.scrollTo(0, 0);
+    if (previous.current === pathname) return; // first render, and StrictMode's second run
+    previous.current = pathname;
+    // Tab to tab inside the Admin or Stall Owner nav: focus stays on the tab that was pressed.
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.isConnected && active.closest('[data-area-nav]')) return;
     const t = window.setTimeout(() => {
       const heading = document.querySelector<HTMLElement>('[data-page-heading]') ?? document.getElementById('main');
       heading?.focus({ preventScroll: true });
@@ -364,8 +385,22 @@ function RouteFocus() {
   return null;
 }
 
+/**
+ * What <main> is keyed by. Admin and Stall Owner pages share one key, so
+ * switching tabs keeps the area (and its side nav) mounted instead of
+ * rebuilding it; sign-in and register share one too. Other pages keep
+ * their own path, so each page starts fresh.
+ */
+function areaKey(pathname: string) {
+  if (pathname.startsWith('/admin')) return 'admin';
+  if (pathname.startsWith('/owner')) return 'owner';
+  if (pathname === '/signin' || pathname === '/register') return 'auth';
+  return pathname;
+}
+
 export function Layout() {
   const { pathname } = useLocation();
+  useSectionTitle(pathname);
   return (
     <div className="flex min-h-screen flex-col">
       <a href="#main" className="skip-link">
@@ -373,7 +408,7 @@ export function Layout() {
       </a>
       <Header />
       <RouteFocus />
-      <main id="main" tabIndex={-1} key={pathname} className="anim-page flex-1 outline-none">
+      <main id="main" tabIndex={-1} key={areaKey(pathname)} className="anim-page flex-1 outline-none">
         <Outlet />
       </main>
       <Footer />

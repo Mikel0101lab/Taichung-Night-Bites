@@ -337,6 +337,54 @@ def braised_pork_rice():
     return svg(out)
 
 
+
+@dish('red-fried-rice')
+def red_fried_rice():
+    """Indonesian red fried rice (nasi goreng merah): rice tinted red-orange with chili and
+    tomato paste, a fried egg on top, cucumber and tomato slices, shrimp crackers and a
+    spoon (eaten with a spoon and fork, never chopsticks)."""
+    rnd = random.Random(23)
+    out = ground(120, 216, 100) + plate('ngp', 120, 174, 104, 36)
+    # Shrimp crackers (krupuk) behind the rice: pale, crinkly discs with tiny bubbles.
+    for k, (x, y, rx, ry, rot) in enumerate([(176, 128, 30, 20, 18), (190, 146, 24, 16, -12)]):
+        kr = blob(x, y, rx, ry, rot=rot, harm=((11, 0.05), (17, 0.03)), n=60, seed=k + 70)
+        out += shaded(f'ngk{k}', smooth(kr), '#F7E6CF', '#E8CDB0', '#FFF8EC', shift=(4, 4), lshift=(3, 3), sw=2.4)
+        out += stipple(kr, 14, ['#F0C9B4', '#E9D3B8'], 1, 2.2, k + 80)
+    # The rice: a heap tinted red-orange, with grains, chili flecks and green onion.
+    rice = blob(110, 146, 70, 34, harm=((5, 0.05), (9, 0.03), (14, 0.02)), n=72, seed=23)
+    out += shaded('ngr', smooth(rice), '#D9562B', '#B23E1E', '#F0874E', shift=(6, 6), lshift=(5, 5))
+    out += stipple(rice, 70, ['#F29A62', '#C2441F', '#E8703A', '#F6B27E'], 1.1, 2.4, 24)
+    for k in range(12):
+        x, y = rnd.uniform(56, 162), rnd.uniform(128, 166)
+        if inside((x, y), rice):
+            out += ell(x, y, 2.4, 1.3, '#8E2A16', None, extra=f' transform="rotate({rnd.uniform(0, 180):.0f} {f(x)} {f(y)})"')
+    for k in range(9):
+        x, y = rnd.uniform(60, 160), rnd.uniform(130, 164)
+        if inside((x, y), rice):
+            out += circ(x, y, 2.2, '#7DAE4A', '#4E7F33', 1.2)
+    # Fried egg on top: a lacy white with a golden edge and a round yolk.
+    egg = blob(108, 120, 34, 17, rot=-6, harm=((6, 0.08), (11, 0.04)), n=60, seed=25)
+    out += path(smooth(egg), '#F3D9A4', INK, 2.6)
+    white = blob(108, 119, 29, 13.5, rot=-6, harm=((6, 0.07), (9, 0.03)), n=50, seed=26)
+    out += path(smooth(white), '#FFFDF7', None)
+    out += ell(112, 115, 10, 8, '#F2B53A', INK, 2.2) + ell(109, 112, 3.4, 2.4, '#FBE3A0', None)
+    for k in range(6):
+        out += circ(rnd.uniform(86, 132), rnd.uniform(116, 126), 1.4, '#A8603A', None)
+    # Tomato slices (front left) and cucumber slices (front right).
+    for k, (x, y) in enumerate([(52, 176), (72, 186)]):
+        out += ell(x, y, 15, 10, '#D9472B', INK, 2.2) + ell(x, y, 10.5, 6.5, '#F07A5A', None)
+        for a in (0, 120, 240):
+            out += ell(x + 5 * math.cos(math.radians(a + 30)), y + 3 * math.sin(math.radians(a + 30)), 1.8, 1.2, '#FBE3A0', None)
+    for k, (x, y) in enumerate([(158, 186), (180, 180)]):
+        out += ell(x, y, 15, 10, '#4E7F33', INK, 2.2) + ell(x, y, 11.5, 7, '#E3F0C2', None)
+        for a in range(0, 360, 72):
+            out += ell(x + 4.5 * math.cos(math.radians(a)), y + 2.6 * math.sin(math.radians(a)), 1.4, 0.9, '#A9CB79', None)
+    # A spoon resting on the plate's right rim.
+    out += path('M196,196 L222,154', 'none', INK, 8) + path('M196,196 L222,154', 'none', '#D8D2CA', 4)
+    out += ell(190, 204, 12, 8, '#D8D2CA', INK, 2.4, extra=' transform="rotate(-58 190 204)"')
+    out += ell(188, 202, 5, 3, '#F4F1EC', None, extra=' transform="rotate(-58 188 202)"')
+    return svg(out)
+
 @dish('braised-pork-noodles')
 def braised_pork_noodles():
     rnd = random.Random(19)

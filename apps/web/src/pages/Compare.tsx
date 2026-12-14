@@ -1,17 +1,19 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useId, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { Link } from '../components/AppLink';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronUp, Wallet } from 'lucide-react';
-import { EmptyState, ErrorState, PageIntro, Skeleton } from '../components/ui';
-import { Dropdown, type DropdownOption } from '../components/compare/Dropdown';
+import { ChevronUp } from 'lucide-react';
+import { ErrorState, PageIntro, Skeleton } from '../components/ui';
+import { BudgetFinder } from '../components/compare/BudgetFinder';
+import { Dropdown, type DropdownOption } from '../components/controls/Dropdown';
 import { EndCard, OfferCard, SummaryBox, type CompareDish, type CompareStats, type MarketCount } from '../components/compare/CompareCards';
 import { categoryEmblemUrl, hasOwnArt, posterUrl } from '../components/DishArt';
 import { marketArt } from '../components/MarketCards';
 import { qs } from '../lib/api';
 import { LIVE_REFRESH_MS, useApi } from '../lib/useApi';
-import { categoryLabel, formatNT, plural, stallCountLabel } from '../lib/format';
+import { categoryLabel, stallCountLabel } from '../lib/format';
 import { MOTION } from '../lib/motion';
-import type { Category, ExploreDish, Market, Offer } from '../lib/types';
+import type { Category, Market, Offer } from '../lib/types';
 
 interface CompareOption {
   dish_id: number;
@@ -137,112 +139,6 @@ function Results({ dishId, market, onAllMarkets, onTryMarket }: { dishId: string
         </>
       )}
     </div>
-  );
-}
-
-function BudgetFinder({ markets }: { markets: Market[] }) {
-  const [sp, setSp] = useSearchParams();
-  const applied = { min: sp.get('bmin') ?? '40', max: sp.get('bmax') ?? '70', market: sp.get('bmarket') ?? '' };
-  const [draft, setDraft] = useState(applied);
-  useEffect(() => setDraft(applied), [applied.min, applied.max, applied.market]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { data, error, loading, reload } = useApi<{ dishes: (Omit<ExploreDish, 'avg_rating'> & { avg_price: number })[]; min: number; max: number }>(
-    `/compare/budget${qs({ min: applied.min || 0, max: applied.max || 100000, market: applied.market })}`,
-  );
-  const scope = markets.find((m) => String(m.market_id) === applied.market)?.name ?? 'all markets';
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const next = new URLSearchParams(sp);
-    next.set('bmin', draft.min || '0');
-    next.set('bmax', draft.max || '0');
-    if (draft.market) next.set('bmarket', draft.market);
-    else next.delete('bmarket');
-    setSp(next, { replace: true, preventScrollReset: true });
-  };
-
-  return (
-    <section id="budget" className="mt-20 scroll-mt-24" aria-labelledby="budget-title">
-      <div className="flex items-center gap-2">
-        <Wallet className="text-accent" size={24} aria-hidden="true" />
-        <h2 id="budget-title" className="section-title">
-          Dishes within your budget
-        </h2>
-      </div>
-      <p className="mt-2 max-w-2xl text-muted">
-        A separate view: dishes whose <strong className="text-fg">average price</strong> across stalls falls inside your range (inclusive). A dish can qualify
-        even if one stall is above your budget.
-      </p>
-      <form onSubmit={submit} className="card mt-5 grid gap-4 p-5 sm:grid-cols-[1fr_1fr_1.4fr_auto] sm:items-end">
-        <div>
-          <label htmlFor="bmin" className="field-label">
-            Minimum (NT$)
-          </label>
-          <input id="bmin" className="input tabular" type="number" min={0} inputMode="numeric" value={draft.min} onChange={(e) => setDraft({ ...draft, min: e.target.value })} />
-        </div>
-        <div>
-          <label htmlFor="bmax" className="field-label">
-            Maximum (NT$)
-          </label>
-          <input id="bmax" className="input tabular" type="number" min={0} inputMode="numeric" value={draft.max} onChange={(e) => setDraft({ ...draft, max: e.target.value })} />
-        </div>
-        <div>
-          <label htmlFor="bmarket" className="field-label">
-            Market scope
-          </label>
-          <select id="bmarket" className="input" value={draft.market} onChange={(e) => setDraft({ ...draft, market: e.target.value })}>
-            <option value="">All markets</option>
-            {markets.map((m) => (
-              <option key={m.market_id} value={m.market_id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button className="btn btn-primary" type="submit">
-          Show dishes
-        </button>
-      </form>
-
-      <div className="mt-6" aria-live="polite">
-        {error ? (
-          <ErrorState error={error} onRetry={reload} />
-        ) : !data ? (
-          <Skeleton className="h-48" />
-        ) : data.dishes.length === 0 ? (
-          <EmptyState title="Nothing in that range">Try widening the range or choosing all markets.</EmptyState>
-        ) : (
-          <div className={loading ? 'opacity-60' : ''}>
-            <p className="mb-3 text-sm text-muted">
-              {plural(data.dishes.length, 'dish', 'dishes')} with an average price from {formatNT(data.min)} to {formatNT(data.max)} · {scope}
-            </p>
-            <ul className="divide-y divide-line overflow-hidden rounded-[var(--card-radius)] border border-line bg-surface">
-              {data.dishes.map((d) => (
-                <li key={d.dish_id}>
-                  <Link
-                    to={`/dishes/${d.dish_id}${applied.market ? `?market=${applied.market}` : ''}`}
-                    className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-0.5 px-5 py-3.5 hover:bg-raised sm:grid-cols-[1fr_auto_auto]"
-                  >
-                    <span>
-                      <span className="block font-semibold">{d.dish_name}</span>
-                      <span className="text-sm text-muted">
-                        {categoryLabel(d.category)} · {plural(d.listing_count, 'listing')}
-                      </span>
-                    </span>
-                    <span className="tabular hidden text-sm text-muted sm:block">
-                      {formatNT(d.min_price)}–{d.max_price}
-                    </span>
-                    <span className="tabular text-right">
-                      <span className="block text-xs text-muted">avg</span>
-                      <span className="text-lg font-semibold">{formatNT(d.avg_price)}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-    </section>
   );
 }
 

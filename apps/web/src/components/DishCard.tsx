@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { Link } from './AppLink';
 import { Store } from 'lucide-react';
 import type { ExploreDish } from '../lib/types';
 import { categoryLabel, formatNT, plural } from '../lib/format';

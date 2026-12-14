@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link } from '../AppLink';
 import { ChevronDown, CircleCheck, Star } from 'lucide-react';
-import { DishArt } from '../DishArt';
+import { AnimatedNumber } from '../controls/AnimatedNumber';
+import { DishThumb } from '../DishThumb';
 import { ListingPhoto } from '../Photo';
+import { StallBanner } from '../StallSign';
 import { AddToPlanButton } from '../AddToPlan';
 import { marketArt } from '../MarketCards';
 import { formatNT, formatRating, plural, stallCountLabel } from '../../lib/format';
@@ -14,6 +16,11 @@ export interface CompareDish {
   category: Category;
   description: string | null;
   illustration_key: string | null;
+  /** The dish's general reference photo. The dish page and this summary show the cartoon instead; kept for other pages. */
+  ref_photo?: string | null;
+  ref_alt?: string | null;
+  ref_credit?: string | null;
+  ref_source?: string | null;
 }
 export interface CompareStats {
   stall_count: number;
@@ -41,7 +48,7 @@ function Price({ value, className = '' }: { value: number | null; className?: st
   }
   return (
     <span key={changes} className={`${className} ${changes ? 'anim-value' : ''}`}>
-      {formatNT(value)}
+      <AnimatedNumber value={value ?? 0} format={() => formatNT(value)} />
     </span>
   );
 }
@@ -61,8 +68,9 @@ export function SummaryBox({ dish, stats, markets, market, scope }: { dish: Comp
       : `${stallCountLabel(n, !!market)}${market ? ` in ${scope}` : ' across all markets'}`;
   return (
     <section className="cmp-summary" aria-labelledby="cmp-dish-title">
+      {/* The dish in general is its cartoon, as on the dish page; the real photos belong to the stall cards below. */}
       <div className="cmp-summary-art">
-        <DishArt illustrationKey={dish.illustration_key} category={dish.category} eager />
+        <DishThumb illustrationKey={dish.illustration_key} category={dish.category} alt="" priority className="cmp-summary-thumb" />
       </div>
       <div className="cmp-summary-main">
         <h2 id="cmp-dish-title">{dish.dish_name}</h2>
@@ -104,6 +112,12 @@ export function SummaryBox({ dish, stats, markets, market, scope }: { dish: Comp
  * One stall's offer, styled after the product-card reference. Photo and name
  * open the listing (D7); "Stall details" says so for phones without hover.
  * Below 640px the same markup becomes a compact row (D14).
+ *
+ * Update 3: the picture is the stall's own photo; else the example photo
+ * chosen for this stall's listing (each stall that sells the dish gets a
+ * different one, labelled "Reference photo"); else its stall front (its
+ * awning colour and initials). The dish's general reference photo is never
+ * repeated card after card (`ref_own` from the API says whose photo it is).
  */
 export function OfferCard({ offer: o, dish, lowest, best, many }: { offer: Offer; dish: CompareDish; lowest: number; best: number | null; many: boolean }) {
   const href = `/menu-items/${o.menu_item_id}`;
@@ -116,14 +130,15 @@ export function OfferCard({ offer: o, dish, lowest, best, many }: { offer: Offer
     'New'
   );
   const item = o.item_name && o.item_name !== dish.dish_name ? `${o.item_name}, ` : '';
-  const refShown = !o.cover_key && !!o.ref_photo;
+  // Only a photo chosen for this listing; the dish's general photo would repeat on every card.
+  const example = o.ref_own ? o.ref_photo : null;
   return (
     <article className="offer-card" data-plan-source data-offer={o.menu_item_id}>
       <Link to={href} className="offer-photo" tabIndex={-1} aria-hidden="true">
-        {o.cover_key || o.ref_photo ? (
-          <ListingPhoto coverKey={o.cover_key} refPhoto={o.ref_photo} refCredit={o.ref_credit} alt="" />
+        {o.cover_key || example ? (
+          <ListingPhoto coverKey={o.cover_key} refPhoto={example} refCredit={o.ref_credit} alt="" />
         ) : (
-          <DishArt illustrationKey={dish.illustration_key} category={dish.category} className="offer-poster" />
+          <StallBanner stallId={o.stall_id} name={o.stall_name} className="offer-stall" />
         )}
         <span className="offer-tag">{short(o.market_name)}</span>
         <span className="offer-rate">{rating}</span>
@@ -134,7 +149,6 @@ export function OfferCard({ offer: o, dish, lowest, best, many }: { offer: Offer
         </h3>
         <p className="offer-meta">
           {short(o.market_name)} · <span className="offer-meta-rate">{rating}</span>
-          {refShown && <span className="offer-ref">Reference photo</span>}
         </p>
         <p className="offer-sub">
           {item}

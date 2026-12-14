@@ -1,15 +1,21 @@
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useEffect, useId, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
+import { Link } from '../components/AppLink';
 import { ArrowRight, Info, Search, ShoppingBasket, Wallet } from 'lucide-react';
 import { PosterCard } from '../components/PosterCard';
 import { CategoryPicker } from '../components/CategoryPicker';
-import { MarketBento } from '../components/MarketCards';
+import { Combobox, type ComboOption } from '../components/controls/Combobox';
+import { Dropdown, type DropdownOption } from '../components/controls/Dropdown';
+import { categoryEmblemUrl, hasOwnArt, posterUrl } from '../components/DishArt';
+import { MarketBento, marketArt } from '../components/MarketCards';
 import { ErrorState, Reveal, Skeleton } from '../components/ui';
 import { useApi } from '../lib/useApi';
+import { useDebounced } from '../lib/useDebounced';
+import { prefersReducedMotion } from '../lib/motion';
 import { MORE_COUNT, TOP_COUNT, homeSelections, soldWhere, storyText, topBadges } from '../lib/homeData';
-import { formatRating, plural } from '../lib/format';
+import { categoryLabel, formatNT, formatRating, plural } from '../lib/format';
 import { BRAND_LINE } from '../content/site';
-import type { Market, RatedBite, TopDish } from '../lib/types';
+import type { Category, Market, RatedBite, TopDish } from '../lib/types';
 
 const SECTION = 'container-wide py-14 md:py-20';
 
@@ -28,17 +34,131 @@ function SectionHead({ id, title, children, action }: { id: string; title: strin
 }
 
 /* ---------------------------------------------------------------- hero */
-function Hero({ markets }: { markets: Market[] }) {
+interface Suggestion {
+  dish_id: number;
+  dish_name: string;
+  category: Category;
+  illustration_key: string | null;
+  min_price: number;
+  review_count: number;
+  matched_stalls: string[] | null;
+}
+
+const dishPicture = (d: { illustration_key: string | null; category: string }) =>
+  hasOwnArt(d.illustration_key) ? posterUrl(d.illustration_key!) : categoryEmblemUrl(d.category);
+
+/** Best first: names that start with the text, then names with a word that does, then the rest (descriptions, nicknames, stall names). */
+function rankSuggestions(list: Suggestion[], text: string) {
+  const t = text.toLowerCase();
+  const score = (d: Suggestion) => {
+    const name = d.dish_name.toLowerCase();
+    return name.startsWith(t) ? 0 : name.split(/[\s-]+/).some((w) => w.startsWith(t)) ? 1 : name.includes(t) ? 2 : 3;
+  };
+  return [...list].sort((a, b) => score(a) - score(b) || b.review_count - a.review_count);
+}
+
+/**
+ * The hero search (Update 3): the search box on its own full-width row,
+ * with the market and the button below it. Suggestions appear from the
+ * first letter (cartoon, category, lowest price, the stall whose name
+ * matched); with an empty box it offers tonight's favourites. Picking a
+ * dish opens its page; Enter or "See all results" opens Food.
+ */
+function HeroSearch({ markets, popular }: { markets: Market[]; popular: RatedBite[] }) {
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [market, setMarket] = useState('');
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  const text = q.trim();
+  const settled = useDebounced(text, 160);
+  const found = useApi<{ dishes: Suggestion[] }>(settled ? `/dishes?q=${encodeURIComponent(settled)}&pageSize=12` : null);
+  const results = text && settled && found.data ? rankSuggestions(found.data.dishes, settled).slice(0, 6) : [];
+
+  const options: ComboOption[] = text
+    ? results.map((d) => ({
+        value: String(d.dish_id),
+        label: d.dish_name,
+        sub: [categoryLabel(d.category), `from ${formatNT(d.min_price)}`, d.matched_stalls?.[0] ? `at ${d.matched_stalls[0]}` : null].filter(Boolean).join(' · '),
+        thumb: dishPicture(d),
+      }))
+    : popular.slice(0, 5).map((d) => ({
+        value: String(d.dish_id),
+        label: d.dish_name,
+        sub: `${categoryLabel(d.category)} · ${formatRating(d.avg_rating)} ★ · from ${formatNT(d.min_price)}`,
+        thumb: dishPicture(d),
+      }));
+  const footer: ComboOption | null = text ? { value: '__all', label: `See all results for “${text}”`, name: `See all results for ${text}` } : null;
+
+  const marketOptions: DropdownOption[] = [
+    { value: '', label: 'All markets', thumb: posterUrl('market-all') },
+    ...markets.map((m) => ({ value: String(m.market_id), label: m.name.replace(' Night Market', ''), name: m.name, thumb: marketArt(m) })),
+  ];
+
+  const explore = (query: string) => {
     const p = new URLSearchParams();
-    if (q.trim()) p.set('q', q.trim());
+    if (query) p.set('q', query);
     if (market) p.set('market', market);
     navigate(`/explore${p.toString() ? `?${p}` : ''}`);
   };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    explore(text);
+  };
+  const pick = (o: ComboOption) => {
+    if (o.value === '__all') explore(text);
+    else navigate(`/dishes/${o.value}${market ? `?market=${market}` : ''}`);
+  };
+  // Phones: lift the box up the screen so its suggestions have room above the keyboard.
+  const roomForSuggestions = (e: FocusEvent<HTMLInputElement>) => {
+    if (!window.matchMedia('(max-width: 767px)').matches) return;
+    e.currentTarget.closest('form')?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  };
+
+  return (
+    <form onSubmit={submit} role="search" aria-label="Search dishes" className="hero-search anim-rise hero-step-3">
+      <Combobox
+        id="hero-q"
+        label="Dish or stall name"
+        query={q}
+        onQueryChange={setQ}
+        options={options}
+        onPick={pick}
+        heading={text ? undefined : 'Popular tonight'}
+        footer={footer}
+        loading={!!text && (settled !== text || found.loading)}
+        emptyText="No dish matches yet"
+        before={<Search className="hero-search-icon" size={19} aria-hidden="true" />}
+        inputProps={{
+          className: 'input hero-search-input',
+          placeholder: 'Try “oyster omelette”',
+          type: 'search',
+          enterKeyHint: 'search',
+          onFocus: roomForSuggestions,
+        }}
+      />
+      <div className="hero-search-row">
+        <Dropdown
+          id="hero-market"
+          label="Market"
+          hideLabel
+          size="compact"
+          options={marketOptions}
+          value={market}
+          onChange={setMarket}
+          status={markets.length ? 'ready' : 'loading'}
+          className="hero-market"
+        />
+        <button className="btn btn-primary btn-lead hero-search-go" type="submit">
+          <span className="btn-lead-icon">
+            <Search size={16} aria-hidden="true" />
+          </span>
+          Explore the food
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Hero({ markets, popular }: { markets: Market[]; popular: RatedBite[] }) {
   return (
     <section aria-labelledby="hero-title" className="hero-band">
       {/* The page's largest image: a real <img> so the browser finds it at once (D25). Lit and vignetted in the file itself (D11). */}
@@ -59,44 +179,7 @@ function Hero({ markets }: { markets: Market[] }) {
             Find your next favorite bite in Taichung.
           </h1>
           <p className="anim-rise hero-step-2 hero-lede">Explore the markets, compare menus, and build a snack plan that fits your budget.</p>
-          <form
-            onSubmit={submit}
-            role="search"
-            aria-label="Search dishes"
-            className="anim-rise hero-step-3 mt-8 rounded-[24px] border border-line bg-surface p-2 text-fg shadow-[0_10px_30px_-18px_rgb(43_34_28/0.3)]"
-          >
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <label className="relative flex-1">
-                <span className="sr-only">Dish or stall name</span>
-                <Search className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" size={19} aria-hidden="true" />
-                <input
-                  className="input !rounded-full border-transparent pl-11"
-                  placeholder="Try “oyster omelette”"
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  type="search"
-                  enterKeyHint="search"
-                />
-              </label>
-              <label className="sm:w-44">
-                <span className="sr-only">Market</span>
-                <select className="input !rounded-full border-transparent bg-raised" value={market} onChange={(e) => setMarket(e.target.value)}>
-                  <option value="">All markets</option>
-                  {markets.map((m) => (
-                    <option key={m.market_id} value={m.market_id}>
-                      {m.name.replace(' Night Market', '')}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button className="btn btn-primary btn-lead" type="submit">
-                <span className="btn-lead-icon">
-                  <Search size={16} aria-hidden="true" />
-                </span>
-                Explore the food
-              </button>
-            </div>
-          </form>
+          <HeroSearch markets={markets} popular={popular} />
           <div className="mt-5 flex flex-wrap gap-3">
             <a href="#markets" className="btn btn-on-night">
               Choose a market
@@ -141,8 +224,13 @@ function HeroArt() {
           onError={() => setState('failed')}
         />
       </div>
-      <span className="hero-sticker hero-sticker-crispy anim-pop [animation-delay:500ms] [animation-fill-mode:backwards]">Crispy</span>
-      <span className="hero-sticker hero-sticker-pepper anim-pop [animation-delay:620ms] [animation-fill-mode:backwards]">Peppery</span>
+      {/* The flavour tags only join the chicken once it is on screen, never over an empty band. */}
+      {state === 'ready' && (
+        <>
+          <span className="hero-sticker hero-sticker-crispy anim-pop [animation-delay:220ms] [animation-fill-mode:backwards]">Crispy</span>
+          <span className="hero-sticker hero-sticker-pepper anim-pop [animation-delay:340ms] [animation-fill-mode:backwards]">Peppery</span>
+        </>
+      )}
     </div>
   );
 }
@@ -260,8 +348,9 @@ function StoryItem({ dish: d, badge, index }: { dish: RatedBite; badge?: string;
               {where && <p className="story-where">{where}</p>}
             </div>
             <p className="story-links">
-              <Link to={`/dishes/${d.dish_id}`} className="story-link">
-                Open the dish page<span className="sr-only"> for {d.dish_name}</span>
+              {/* Short on screen so both links share one line; the full name is what assistive tech hears. */}
+              <Link to={`/dishes/${d.dish_id}`} className="story-link" aria-label={`Open the dish page for ${d.dish_name}`}>
+                Dish page
               </Link>
               {compareLink}
             </p>
@@ -364,7 +453,7 @@ export default function Home() {
 
   return (
     <>
-      <Hero markets={list} />
+      <Hero markets={list} popular={sel.top} />
 
       <section className={`${SECTION} !pb-6`} aria-labelledby="categories-title">
         <SectionHead id="categories-title" title="Browse by category" />

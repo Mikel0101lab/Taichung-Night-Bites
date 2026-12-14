@@ -12,6 +12,8 @@ async function registerUser(page: Page, tag: string) {
   await page.getByLabel('First name').fill('E2E');
   await page.getByLabel('Last name').fill('Tester');
   await page.getByLabel('Nickname').fill(`e2e_${id}`);
+  // Sign-up has two steps: About you, then Login details.
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByLabel('Email').fill(`e2e_${id}@example.test`);
   await page.getByLabel('Password', { exact: true }).fill('E2ePassword123');
   await page.getByRole('button', { name: 'Create User account' }).click();
@@ -34,7 +36,8 @@ test('guest can browse, filter, compare, and read reviews', async ({ page }) => 
 
   await page.getByRole('link', { name: 'Oyster Omelette' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oyster Omelette');
-  await page.getByRole('link', { name: /^Details/ }).first().click();
+  // Update 3: the dish page lists stalls as cards; each opens that stall's version of the dish.
+  await page.getByRole('link', { name: /^Stall details/ }).first().click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('at');
   await expect(page.getByText('Reviews of this stall’s version')).toBeVisible();
 
@@ -240,8 +243,9 @@ test.describe('Night Market Editorial look', () => {
     await page.goto(`/menu-items/${offer.menu_item_id}`);
     const figure = page.locator('figure').filter({ hasText: 'Reference photo' }).first();
     await expect(figure).toBeVisible();
-    await expect(figure).toContainText('via Wikimedia Commons');
-    await expect(figure.getByRole('link', { name: /Source/ })).toHaveAttribute('href', /commons\.wikimedia\.org/);
+    // Reference photos come from Wikimedia Commons, and a few listing photos from Flickr.
+    await expect(figure).toContainText(/via (Wikimedia Commons|Flickr)/);
+    await expect(figure.getByRole('link', { name: /Source/ })).toHaveAttribute('href', /commons\.wikimedia\.org|www\.flickr\.com/);
     const img = figure.locator('img');
     await expect(img).toHaveAttribute('src', new RegExp(`/images/dishes/${offer.ref_photo}-1200\\.webp`));
     await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);

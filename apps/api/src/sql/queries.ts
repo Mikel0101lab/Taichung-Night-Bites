@@ -33,6 +33,27 @@ export const ELIGIBLE_OFFER = `${PUBLIC_LISTING} AND mi.is_available = TRUE AND 
 export const REF_PHOTO_JOIN = `LEFT JOIN Dish_Reference_Photo rp ON rp.dish_id = d.dish_id`;
 export const REF_PHOTO_COLUMNS = `rp.file_base AS ref_photo, rp.alt_text AS ref_alt, rp.credit AS ref_credit`;
 
+/**
+ * Update 3 (migration 008): a reference photo chosen for one stall's
+ * listing, so stalls that sell the same dish each show a different example
+ * of it. It counts only while the listing still has the dish it was chosen
+ * for. Everything that shows a listing uses these instead of the dish-only
+ * ones above: the listing's photo (lp) if it has one, else the dish's (rp).
+ * Needs `mi` and `d`. Owner photos still win (the web app checks cover_key).
+ */
+export const LISTING_PHOTO_JOIN = `${REF_PHOTO_JOIN}
+  LEFT JOIN Menu_Item_Reference_Photo lp ON lp.menu_item_id = mi.menu_item_id AND lp.dish_id = mi.dish_id`;
+/** One column of the listing's reference photo, from LISTING_PHOTO_JOIN. */
+export const listingPhoto = (column: 'file_base' | 'alt_text' | 'credit' | 'width' | 'height' | 'source_url') =>
+  `IF(lp.menu_item_id IS NULL, rp.${column}, lp.${column})`;
+/**
+ * The listing's photo columns. `ref_own` is 1 when ref_photo is the photo chosen for this
+ * listing (Menu_Item_Reference_Photo) and 0 when it is the dish's general photo, so a stall
+ * card can show only the listing's own picture without comparing file names.
+ */
+export const LISTING_PHOTO_COLUMNS = `${listingPhoto('file_base')} AS ref_photo, ${listingPhoto('alt_text')} AS ref_alt, ${listingPhoto('credit')} AS ref_credit,
+  (lp.menu_item_id IS NOT NULL) AS ref_own`;
+
 /** First photo (the cover) of every menu item. */
 export const COVER_SUBQUERY = `
   SELECT menu_item_id, storage_key, alt_text, width, height
@@ -294,6 +315,7 @@ export interface BudgetRow {
   dish_id: number;
   dish_name: string;
   category: string;
+  illustration_key: string | null;
   avg_price: number;
   min_price: number;
   max_price: number;
@@ -310,7 +332,7 @@ export function dishesWithinBudget(min: number, max: number, marketId?: number) 
   params.push(min, max);
   return select<BudgetRow>(
     `
-    SELECT d.dish_id, d.dish_name, d.category,
+    SELECT d.dish_id, d.dish_name, d.category, d.illustration_key,
            AVG(mi.price_ntd)      AS avg_price,
            MIN(mi.price_ntd)      AS min_price,
            MAX(mi.price_ntd)      AS max_price,
@@ -319,7 +341,7 @@ export function dishesWithinBudget(min: number, max: number, marketId?: number) 
     JOIN Menu_Item mi ON mi.dish_id = d.dish_id
     JOIN Stall s      ON s.stall_id = mi.stall_id
     WHERE ${PUBLIC_LISTING} ${scope}
-    GROUP BY d.dish_id, d.dish_name, d.category
+    GROUP BY d.dish_id, d.dish_name, d.category, d.illustration_key
     HAVING AVG(mi.price_ntd) BETWEEN ? AND ?          -- inclusive, unrounded
     ORDER BY avg_price, d.dish_name`,
     params,
@@ -392,8 +414,9 @@ export function exploreDishes(f: ExploreFilters) {
 
   const where: string[] = [];
   if (like) {
-    where.push('(d.dish_name LIKE ? OR d.description LIKE ? OR sm.dish_id IS NOT NULL)');
-    params.push(like, like);
+    // Nicknames count too ("boba", "滷肉飯"): migration 004's aliases column.
+    where.push('(d.dish_name LIKE ? OR d.description LIKE ? OR d.aliases LIKE ? OR sm.dish_id IS NOT NULL)');
+    params.push(like, like, like);
   }
   if (f.category) {
     where.push('d.category = ?');
@@ -483,11 +506,11 @@ export interface OfferFilters {
 export const OFFER_COLUMNS = `
   mi.menu_item_id, mi.price_ntd, mi.is_available,
   COALESCE(mi.display_name, d.dish_name) AS item_name,
-  d.dish_id, d.dish_name, d.category,
+  d.dish_id, d.dish_name, d.category, d.illustration_key,
   s.stall_id, s.stall_name, m.market_id, m.name AS market_name,
   r.avg_rating, COALESCE(r.review_count, 0) AS review_count,
   c.storage_key AS cover_key, c.alt_text AS cover_alt,
-  ${REF_PHOTO_COLUMNS}`;
+  ${LISTING_PHOTO_COLUMNS}`;
 
 export function offers(f: OfferFilters) {
   // Rating is never a filter here: unrated and low-rated offers are included.
@@ -520,7 +543,7 @@ export function offers(f: OfferFilters) {
     JOIN Dish d   ON d.dish_id   = mi.dish_id
     LEFT JOIN (${MENU_ITEM_RATINGS_SUBQUERY}) r ON r.menu_item_id = mi.menu_item_id
     LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
-    ${REF_PHOTO_JOIN}
+    ${LISTING_PHOTO_JOIN}
     WHERE ${where.join(' AND ')}
     ORDER BY ${OFFER_SORTS[f.sort]}
     LIMIT ? OFFSET ?`,
@@ -571,7 +594,7 @@ export async function compareDish(dishId: number, marketId?: number) {
      JOIN Dish d   ON d.dish_id   = mi.dish_id
      LEFT JOIN (${MENU_ITEM_RATINGS_SUBQUERY}) r ON r.menu_item_id = mi.menu_item_id
      LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
-     ${REF_PHOTO_JOIN}
+     ${LISTING_PHOTO_JOIN}
      WHERE mi.dish_id = ? AND ${ELIGIBLE_OFFER} ${scope}
      ORDER BY mi.price_ntd, s.stall_name, mi.menu_item_id`,
     params,

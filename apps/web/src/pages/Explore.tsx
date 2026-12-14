@@ -1,15 +1,28 @@
-import { useState } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowDownAZ, ArrowDownWideNarrow, ArrowUpNarrowWide, Search, SlidersHorizontal, Star, X } from 'lucide-react';
 import { PosterCard } from '../components/PosterCard';
 import { CategoryPicker } from '../components/CategoryPicker';
 import { MarketPicker } from '../components/MarketCards';
 import { IngredientRail } from '../components/IngredientRail';
-import { EmptyState, ErrorState, Pagination, Reveal, Skeleton } from '../components/ui';
+import { AnimatedNumber } from '../components/controls/AnimatedNumber';
+import { Dropdown, type DropdownOption } from '../components/controls/Dropdown';
+import { EmptyState, ErrorState, Pagination, Skeleton } from '../components/ui';
 import { useApi } from '../lib/useApi';
 import { SORTS, useExploreState } from '../lib/useExploreState';
 import { plural } from '../lib/format';
 import type { ExploreDish, Ingredient, Market } from '../lib/types';
+
+// The sort box (Update 3 follow-up): the site's animated picker, an icon per order, and a short
+// name on the closed box so "Average price: low to high" is never cut off there.
+const SORT_ICON: Record<string, ReactNode> = {
+  rating: <Star size={17} />,
+  price_asc: <ArrowUpNarrowWide size={18} />,
+  price_desc: <ArrowDownWideNarrow size={18} />,
+  name: <ArrowDownAZ size={18} />,
+};
+const SORT_SHORT: Record<string, string> = { price_asc: 'Lowest price', price_desc: 'Highest price' };
+const SORT_OPTIONS: DropdownOption[] = SORTS.map((o) => ({ ...o, short: SORT_SHORT[o.value], icon: SORT_ICON[o.value] }));
 
 function Toolbar({ s }: { s: ReturnType<typeof useExploreState> }) {
   return (
@@ -61,16 +74,15 @@ function Toolbar({ s }: { s: ReturnType<typeof useExploreState> }) {
           </label>
         </div>
       </fieldset>
-      <label className="flex items-center gap-2 md:w-64">
-        <span className="pl-2 text-sm font-semibold whitespace-nowrap text-muted">Sort by</span>
-        <select className="input !rounded-full" value={s.applied.sort} onChange={(e) => s.set({ sort: e.target.value })}>
-          {SORTS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Dropdown
+        id="explore-sort"
+        label="Sort by"
+        size="compact"
+        options={SORT_OPTIONS}
+        value={s.applied.sort}
+        onChange={(v) => s.set({ sort: v })}
+        className="explore-sort md:min-w-[260px] md:flex-1 lg:w-[272px] lg:flex-none"
+      />
     </div>
   );
 }
@@ -139,7 +151,15 @@ export default function Explore() {
         <section aria-labelledby="results-title">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 id="results-title" className="font-sans text-base font-semibold" aria-live="polite">
-              {result.loading && !data ? 'Loading dishes…' : data ? `${plural(data.total, 'dish', 'dishes')} in ${scopeLabel}` : ''}
+              {result.loading && !data ? (
+                'Loading dishes…'
+              ) : data ? (
+                <>
+                  <AnimatedNumber value={data.total} /> {data.total === 1 ? 'dish' : 'dishes'} in {scopeLabel}
+                </>
+              ) : (
+                ''
+              )}
             </h2>
             <button className="btn btn-secondary btn-sm lg:hidden" onClick={() => setDrawerOpen(true)} aria-haspopup="dialog">
               <SlidersHorizontal size={17} aria-hidden="true" /> Leave out{s.applied.exclude.length ? ` (${s.applied.exclude.length})` : ''}
@@ -166,23 +186,23 @@ export default function Explore() {
               Try a wider price range, another market or category, or fewer ingredients to leave out.
             </EmptyState>
           ) : (
+            // Update 3: a new set of dishes (another category, market, price or page) falls in card by
+            // card; while the next set loads, the current cards dip and fade a little and keep their place.
             <ul
               key={data.dishes.map((d) => d.dish_id).join('-')}
-              className={`anim-results grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5 ${result.loading ? 'opacity-60 transition-opacity' : ''}`}
+              className={`cascade grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5 ${result.loading ? 'cascade-waiting' : ''}`}
               aria-busy={result.loading}
               aria-label={`Dishes in ${scopeLabel}`}
             >
               {data.dishes.map((d, i) => (
-                <li key={d.dish_id}>
-                  <Reveal delay={(i % 5) * 0.04} className="h-full">
-                    <PosterCard
-                      dish={d}
-                      to={`/dishes/${d.dish_id}${s.applied.market ? `?market=${s.applied.market}` : ''}`}
-                      price={d.avg_price}
-                      priceKind="avg"
-                      note={d.matched_stalls?.length ? `Matched stall: ${d.matched_stalls.join(', ')}` : undefined}
-                    />
-                  </Reveal>
+                <li key={d.dish_id} className="h-full" style={{ '--i': i } as CSSProperties}>
+                  <PosterCard
+                    dish={d}
+                    to={`/dishes/${d.dish_id}${s.applied.market ? `?market=${s.applied.market}` : ''}`}
+                    price={d.avg_price}
+                    priceKind="avg"
+                    note={d.matched_stalls?.length ? `Matched stall: ${d.matched_stalls.join(', ')}` : undefined}
+                  />
                 </li>
               ))}
             </ul>

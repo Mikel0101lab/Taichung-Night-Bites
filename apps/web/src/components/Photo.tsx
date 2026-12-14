@@ -26,6 +26,13 @@ export function refPhotoUrl(base: string, size: 'thumb' | 'full' = 'thumb') {
 
 export const REF_PHOTO_NOTE = 'Reference photo of this dish, not taken at this stall';
 
+/**
+ * How a reference photo is marked: "full" is the "Reference photo" badge; "short" is a small
+ * "Ref. photo" tag for thumbnails of 72 px and up (screen readers still hear "Reference photo");
+ * "none" leaves only the tooltip, for pictures too small for a tag.
+ */
+export type RefLabel = 'full' | 'short' | 'none';
+
 export function ListingPhoto({
   coverKey,
   refPhoto,
@@ -34,6 +41,7 @@ export function ListingPhoto({
   size = 'thumb',
   priority = false,
   compact = false,
+  refLabel = compact ? 'none' : 'full',
   className = '',
 }: {
   coverKey: string | null | undefined;
@@ -44,6 +52,7 @@ export function ListingPhoto({
   size?: 'thumb' | 'full';
   priority?: boolean;
   compact?: boolean;
+  refLabel?: RefLabel;
   className?: string;
 }) {
   const [failed, setFailed] = useState<'none' | 'cover' | 'ref'>('none');
@@ -71,7 +80,15 @@ export function ListingPhoto({
           onError={() => setFailed('ref')}
           className={imgClass}
         />
-        {!compact && <span className="ref-badge">Reference photo</span>}
+        {refLabel !== 'none' && (
+          // Both wordings are in the page; CSS shows the short one on small pictures (and on phone stall rows).
+          <span className={refLabel === 'short' ? 'ref-badge ref-badge-short' : 'ref-badge'}>
+            <span className="ref-badge-full">Reference photo</span>
+            <span className="ref-badge-abbr" aria-hidden="true">
+              Ref. photo
+            </span>
+          </span>
+        )}
       </span>
     );
   return <PhotoComingSoon compact={compact} />;
