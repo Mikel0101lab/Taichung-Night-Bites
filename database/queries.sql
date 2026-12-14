@@ -6,6 +6,10 @@
 -- parameters instead of literal values.
 -- =====================================================================
 
+-- Like the website, every query counts only approved stalls and
+-- published menu items.
+USE taichung_night_bites_dev;
+
 -- ---------------------------------------------------------------------
 -- A. Highest-rated dish in EACH market (minimum 3 reviews, ties kept)
 --
@@ -34,6 +38,7 @@ WITH dish_market_ratings AS (
   JOIN Menu_Item mi ON mi.stall_id     = s.stall_id
   JOIN Dish d       ON d.dish_id       = mi.dish_id
   JOIN Review r     ON r.menu_item_id  = mi.menu_item_id
+  WHERE s.status = 'approved' AND mi.status = 'published'
   GROUP BY m.market_id, m.name, d.dish_id, d.dish_name
   HAVING COUNT(r.review_id) >= 3
 ),
@@ -50,10 +55,10 @@ ORDER BY market_name, dish_name;   -- ordering for display only, after ranking
 
 
 -- ---------------------------------------------------------------------
--- B. Fengjia dishes whose RECORDED ingredients exclude peanuts
+-- B. Dishes (all markets) whose RECORDED ingredients exclude peanuts
 --
--- * EXISTS #1: the dish is sold by at least one stall in Fengjia.
---   Using EXISTS (not a JOIN) means a dish sold by 3 Fengjia stalls is
+-- * EXISTS #1: the dish is sold by at least one stall in any market.
+--   Using EXISTS (not a JOIN) means a dish sold by 3 stalls is
 --   still listed once.
 -- * EXISTS #2: the dish has at least one recorded ingredient. Dishes
 --   with no ingredient rows are "Ingredients unknown" and are left out,
@@ -71,9 +76,8 @@ WHERE EXISTS (
         SELECT 1
         FROM Menu_Item mi
         JOIN Stall s  ON s.stall_id  = mi.stall_id
-        JOIN Market m ON m.market_id = s.market_id
         WHERE mi.dish_id = d.dish_id
-          AND m.name = 'Fengjia Night Market')
+          AND s.status = 'approved' AND mi.status = 'published')
   AND EXISTS (
         SELECT 1 FROM Dish_Ingredient di WHERE di.dish_id = d.dish_id)
   AND NOT EXISTS (
@@ -85,29 +89,21 @@ WHERE EXISTS (
 ORDER BY d.dish_name;
 
 
--- ---------------------------------------------------------------------
--- C. Dishes whose AVERAGE listing price is within a budget
---
--- * Average Menu_Item.price_ntd per dish, over one market (or all).
--- * Inclusive bounds in HAVING, on the unrounded average.
--- * Review is NOT joined here: joining reviews first would repeat a
---   price once per review and bias the average.
--- Example: NT$40–NT$70 across ALL markets. To limit to one market,
--- add `WHERE s.market_id = 2` before GROUP BY.
--- ---------------------------------------------------------------------
-SELECT
-  d.dish_id,
-  d.dish_name,
-  ROUND(AVG(mi.price_ntd), 2) AS avg_price_display,
-  MIN(mi.price_ntd)           AS from_price,
-  MAX(mi.price_ntd)           AS max_price,
-  COUNT(mi.menu_item_id)      AS listing_count
-FROM Dish d
-JOIN Menu_Item mi ON mi.dish_id  = d.dish_id
-JOIN Stall s      ON s.stall_id  = mi.stall_id
-GROUP BY d.dish_id, d.dish_name
-HAVING AVG(mi.price_ntd) BETWEEN 40 AND 70
-ORDER BY AVG(mi.price_ntd), d.dish_name;
+-- =====================================================================
+-- C. What can I eat at Fengjia Night Market for NT$100 or less?
+-- Website: Snack plan page > budget NT$100 (empty plan) > market Fengjia.
+-- =====================================================================
+SELECT COALESCE(mi.display_name, d.dish_name) AS food,
+       s.stall_name,
+       mi.price_ntd
+FROM Market m
+JOIN Stall s      ON s.market_id = m.market_id
+JOIN Menu_Item mi ON mi.stall_id = s.stall_id
+JOIN Dish d       ON d.dish_id   = mi.dish_id
+WHERE m.name = 'Fengjia Night Market'
+  AND s.status = 'approved' AND mi.status = 'published' AND mi.is_available = TRUE
+  AND mi.price_ntd <= 100
+ORDER BY mi.price_ntd, food, s.stall_name;
 
 
 -- ---------------------------------------------------------------------
@@ -121,13 +117,16 @@ SELECT d.dish_name,
 FROM Dish d
 JOIN (
   SELECT mi.dish_id, AVG(mi.price_ntd) AS avg_price, COUNT(*) AS listing_count
-  FROM Menu_Item mi
+  FROM Menu_Item mi JOIN Stall s ON s.stall_id = mi.stall_id
+  WHERE s.status = 'approved' AND mi.status = 'published'
   GROUP BY mi.dish_id
 ) p ON p.dish_id = d.dish_id
 LEFT JOIN (
   SELECT mi.dish_id, AVG(rv.rating * 1e0) AS avg_rating, COUNT(*) AS review_count
   FROM Review rv
   JOIN Menu_Item mi ON mi.menu_item_id = rv.menu_item_id
+  JOIN Stall s ON s.stall_id = mi.stall_id
+  WHERE s.status = 'approved' AND mi.status = 'published'
   GROUP BY mi.dish_id
 ) r ON r.dish_id = d.dish_id
 ORDER BY d.dish_name;
