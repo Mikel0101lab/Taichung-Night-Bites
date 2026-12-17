@@ -5,7 +5,7 @@ import rateLimit from 'express-rate-limit';
 import { USER_COLUMNS, endSession, issueCsrfToken, requireUser, startSession, type SessionUser } from '../auth.js';
 import { config } from '../config.js';
 import { execute, select, selectOne, withTransaction } from '../db.js';
-import { PUBLIC_LISTING } from '../sql/queries.js';
+import { COVER_SUBQUERY, LISTING_PHOTO_JOIN, PUBLIC_LISTING, listingPhoto } from '../sql/queries.js';
 import { HttpError, notFound } from '../errors.js';
 import { idParam, loginBody, registerBody, reviewBody } from '../validate.js';
 
@@ -120,13 +120,18 @@ accountRouter.post('/auth/logout', (_req, res) => {
 accountRouter.get('/me/reviews', requireUser, async (req, res) => {
   const reviews = await select(
     `SELECT rv.review_id, rv.rating, rv.comment, rv.created_at,
-            mi.menu_item_id, mi.price_ntd, d.dish_id, d.dish_name,
-            s.stall_id, s.stall_name, m.market_id, m.name AS market_name
+            mi.menu_item_id, mi.price_ntd, COALESCE(mi.display_name, d.dish_name) AS item_name,
+            d.dish_id, d.dish_name, d.category, d.illustration_key,
+            s.stall_id, s.stall_name, m.market_id, m.name AS market_name,
+            (${PUBLIC_LISTING}) AS is_public,
+            IF(${PUBLIC_LISTING}, c.storage_key, NULL) AS cover_key, ${listingPhoto('file_base')} AS ref_photo
      FROM Review rv
      JOIN Menu_Item mi ON mi.menu_item_id = rv.menu_item_id
      JOIN Dish d       ON d.dish_id       = mi.dish_id
      JOIN Stall s      ON s.stall_id      = mi.stall_id
      JOIN Market m     ON m.market_id     = s.market_id
+     LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
+     ${LISTING_PHOTO_JOIN}
      WHERE rv.user_id = ?
      ORDER BY rv.created_at DESC`,
     [req.user!.user_id],

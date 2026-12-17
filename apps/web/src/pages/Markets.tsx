@@ -1,4 +1,5 @@
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
+import { Link } from '../components/AppLink';
 import { ArrowRight, Bus, CreditCard, Info, MapPin, Navigation, Sparkles, Trophy } from 'lucide-react';
 import { ListingPhoto } from '../components/Photo';
 import { Breadcrumbs, EmptyState, ErrorState, MarketHours, PageIntro, PageSkeleton, Reveal, Skeleton } from '../components/ui';

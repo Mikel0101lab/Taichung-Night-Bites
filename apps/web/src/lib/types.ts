@@ -32,6 +32,7 @@ export interface MenuItemPreview {
   dish_id: number;
   dish_name: string;
   category: Category;
+  illustration_key?: string | null;
   avg_rating: number | null;
   review_count: number;
   cover_key: string | null;
@@ -112,6 +113,8 @@ export interface Offer {
   dish_id?: number;
   dish_name?: string;
   category?: Category;
+  /** The dish's cartoon (shown when there is no photo). */
+  illustration_key?: string | null;
   stall_id: number;
   stall_name: string;
   location_note?: string | null;
@@ -122,6 +125,8 @@ export interface Offer {
   cover_key: string | null;
   ref_photo?: string | null;
   ref_credit?: string | null;
+  /** 1 when ref_photo was chosen for this listing, 0 when it is the dish's general photo. */
+  ref_own?: number | boolean;
   cover_alt?: string | null;
 }
 
@@ -151,6 +156,7 @@ export interface CartLine {
   quantity: number;
   item_name: string;
   category: Category;
+  illustration_key?: string | null;
   stall_id: number;
   stall_name: string;
   market_id: number;

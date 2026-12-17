@@ -39,10 +39,21 @@ function duplicateMessage(sqlMessage = ''): string {
   return 'That record already exists.';
 }
 
+/** The sign-up field a duplicate belongs to, so the form can point at it. */
+function duplicateField(sqlMessage = ''): string | null {
+  if (sqlMessage.includes('uq_users_email')) return 'email';
+  if (sqlMessage.includes('uq_users_nickname')) return 'nickname';
+  return null;
+}
+
 export function translateDbError(err: unknown): HttpError | null {
   const e = err as MysqlError;
   if (!e || typeof e.errno !== 'number') return null;
-  if (e.errno === ER_DUP_ENTRY) return new HttpError(409, duplicateMessage(e.sqlMessage), 'duplicate');
+  if (e.errno === ER_DUP_ENTRY) {
+    const message = duplicateMessage(e.sqlMessage);
+    const field = duplicateField(e.sqlMessage);
+    return new HttpError(409, message, 'duplicate', field ? { fields: { [field]: [message] } } : undefined);
+  }
   if (ER_ROW_IS_REFERENCED.includes(e.errno))
     return new HttpError(409, 'This record is still used by other records. Remove or update those first.', 'in_use');
   if (ER_NO_REFERENCED_ROW.includes(e.errno))

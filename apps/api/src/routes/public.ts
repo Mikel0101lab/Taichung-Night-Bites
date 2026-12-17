@@ -6,8 +6,10 @@ import {
   MENU_ITEM_RATINGS_SUBQUERY,
   MIN_REVIEWS_FOR_RANKING,
   PUBLIC_LISTING,
-  REF_PHOTO_COLUMNS,
+  LISTING_PHOTO_COLUMNS,
+  LISTING_PHOTO_JOIN,
   REF_PHOTO_JOIN,
+  listingPhoto,
   compareDish,
   compareDishOptions,
   dishesWithinBudget,
@@ -28,15 +30,19 @@ export const publicRouter = Router();
 
 const REVIEWS_PAGE_SIZE = 8;
 
+/** A dish's reference photo for a page header (alias rp, from REF_PHOTO_JOIN). */
+const DISH_REF_PHOTO = `rp.file_base AS ref_photo, rp.alt_text AS ref_alt, rp.credit AS ref_credit, rp.source_url AS ref_source,
+  rp.width AS ref_width, rp.height AS ref_height`;
+
 /** Columns for a listing card (aliases mi, d, r, c). */
 const LISTING_CARD = `
   mi.menu_item_id, mi.stall_id, mi.price_ntd, mi.is_available,
   COALESCE(mi.display_name, d.dish_name) AS item_name,
   COALESCE(mi.description, d.description) AS description,
-  d.dish_id, d.dish_name, d.category,
+  d.dish_id, d.dish_name, d.category, d.illustration_key,
   r.avg_rating, COALESCE(r.review_count, 0) AS review_count,
   c.storage_key AS cover_key, c.alt_text AS cover_alt,
-  ${REF_PHOTO_COLUMNS}`;
+  ${LISTING_PHOTO_COLUMNS}`;
 
 // ---------------------------------------------------------------- markets
 publicRouter.get('/markets', async (_req, res) => {
@@ -68,7 +74,7 @@ publicRouter.get('/markets/:id', async (req, res) => {
      JOIN Dish d  ON d.dish_id  = mi.dish_id
      LEFT JOIN (${MENU_ITEM_RATINGS_SUBQUERY}) r ON r.menu_item_id = mi.menu_item_id
      LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
-     ${REF_PHOTO_JOIN}
+     ${LISTING_PHOTO_JOIN}
      WHERE s.market_id = ? AND ${PUBLIC_LISTING}
      ORDER BY item_name`,
     [id],
@@ -123,7 +129,7 @@ publicRouter.get('/stalls/:id', async (req, res) => {
   const stall = await selectOne(
     `SELECT s.stall_id, s.stall_name, s.location_note, s.description, s.public_phone, s.public_email,
             (s.owner_user_id IS NOT NULL) AS owner_managed,
-            m.market_id, m.name AS market_name
+            m.market_id, m.name AS market_name, m.address, m.address_zh, m.open_time, m.close_time, m.open_days
      FROM Stall s JOIN Market m ON m.market_id = s.market_id
      WHERE s.stall_id = ? AND s.status = 'approved'`,
     [id],
@@ -136,7 +142,7 @@ publicRouter.get('/stalls/:id', async (req, res) => {
      JOIN Dish d ON d.dish_id = mi.dish_id
      LEFT JOIN (${MENU_ITEM_RATINGS_SUBQUERY}) r ON r.menu_item_id = mi.menu_item_id
      LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
-     ${REF_PHOTO_JOIN}
+     ${LISTING_PHOTO_JOIN}
      WHERE mi.stall_id = ? AND ${PUBLIC_LISTING}
      ORDER BY mi.is_available DESC, item_name`,
     [id],
@@ -174,7 +180,12 @@ publicRouter.get('/dishes/:id', async (req, res) => {
   const id = idParam.parse(req.params.id);
   const { market } = marketScopeQuery.parse(req.query);
 
-  const dish = await selectOne(`SELECT dish_id, dish_name, description, category, illustration_key FROM Dish WHERE dish_id = ?`, [id]);
+  // The dish's reference photo comes with it: the page shows it once, in the header (Update 3).
+  const dish = await selectOne(
+    `SELECT d.dish_id, d.dish_name, d.description, d.category, d.illustration_key, ${DISH_REF_PHOTO}
+     FROM Dish d ${REF_PHOTO_JOIN} WHERE d.dish_id = ?`,
+    [id],
+  );
   if (!dish) throw notFound('Dish');
 
   const ingredients = await select(
@@ -192,14 +203,14 @@ publicRouter.get('/dishes/:id', async (req, res) => {
             m.market_id, m.name AS market_name,
             r.avg_rating, COALESCE(r.review_count, 0) AS review_count,
             c.storage_key AS cover_key, c.alt_text AS cover_alt,
-            ${REF_PHOTO_COLUMNS}
+            ${LISTING_PHOTO_COLUMNS}
      FROM Menu_Item mi
      JOIN Dish d   ON d.dish_id   = mi.dish_id
      JOIN Stall s  ON s.stall_id  = mi.stall_id
      JOIN Market m ON m.market_id = s.market_id
      LEFT JOIN (${MENU_ITEM_RATINGS_SUBQUERY}) r ON r.menu_item_id = mi.menu_item_id
      LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
-     ${REF_PHOTO_JOIN}
+     ${LISTING_PHOTO_JOIN}
      WHERE mi.dish_id = ? AND ${PUBLIC_LISTING}
      ORDER BY mi.price_ntd, s.stall_name`,
     [id],
@@ -233,16 +244,17 @@ async function loadPublicItem(id: number) {
     `SELECT mi.menu_item_id, mi.price_ntd, mi.is_available,
             COALESCE(mi.display_name, d.dish_name) AS item_name,
             mi.description AS listing_description,
-            d.dish_id, d.dish_name, d.description, d.category,
+            d.dish_id, d.dish_name, d.description, d.category, d.illustration_key,
             s.stall_id, s.stall_name, s.location_note, s.owner_user_id,
             m.market_id, m.name AS market_name,
-            rp.file_base AS ref_photo, rp.alt_text AS ref_alt, rp.width AS ref_width, rp.height AS ref_height,
-            rp.credit AS ref_credit, rp.source_url AS ref_source
+            ${listingPhoto('file_base')} AS ref_photo, ${listingPhoto('alt_text')} AS ref_alt,
+            ${listingPhoto('width')} AS ref_width, ${listingPhoto('height')} AS ref_height,
+            ${listingPhoto('credit')} AS ref_credit, ${listingPhoto('source_url')} AS ref_source
      FROM Menu_Item mi
      JOIN Dish d   ON d.dish_id   = mi.dish_id
      JOIN Stall s  ON s.stall_id  = mi.stall_id
      JOIN Market m ON m.market_id = s.market_id
-     ${REF_PHOTO_JOIN}
+     ${LISTING_PHOTO_JOIN}
      WHERE mi.menu_item_id = ? AND ${PUBLIC_LISTING}`,
     [id],
   );
@@ -334,7 +346,11 @@ publicRouter.get('/compare/dishes', async (req, res) => {
 publicRouter.get('/compare/dishes/:id', async (req, res) => {
   const id = idParam.parse(req.params.id);
   const { market } = marketScopeQuery.parse(req.query);
-  const dish = await selectOne(`SELECT dish_id, dish_name, category, description, illustration_key FROM Dish WHERE dish_id = ?`, [id]);
+  const dish = await selectOne(
+    `SELECT d.dish_id, d.dish_name, d.category, d.description, d.illustration_key, ${DISH_REF_PHOTO}
+     FROM Dish d ${REF_PHOTO_JOIN} WHERE d.dish_id = ?`,
+    [id],
+  );
   if (!dish) throw notFound('Dish');
   res.json({ dish, market_id: market ?? null, ...(await compareDish(id, market)) });
 });

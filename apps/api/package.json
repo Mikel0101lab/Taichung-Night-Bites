@@ -14,6 +14,7 @@
     "db:migrate": "tsx src/scripts/db-migrate.ts",
     "db:seed-demo": "tsx src/scripts/db-seed-demo.ts",
     "media:audit": "tsx src/scripts/media-audit.ts",
+    "media:listings": "tsx src/scripts/listing-photo-audit.ts",
     "media:cleanup": "tsx src/scripts/media-cleanup.ts"
   },
   "dependencies": {

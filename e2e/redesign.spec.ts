@@ -136,11 +136,11 @@ test.describe('Explore Food', () => {
     for (const width of [1280, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/explore');
-      await expect(page.getByRole('list', { name: /Dishes in/ }).getByTestId('poster-card').nth(5)).toBeVisible();
-      const tops = await page
-        .getByRole('list', { name: /Dishes in/ })
-        .getByTestId('poster-card')
-        .evaluateAll((els) => els.slice(0, 6).map((e) => Math.round(e.getBoundingClientRect().top)));
+      const list = page.getByRole('list', { name: /Dishes in/ });
+      await expect(list.getByTestId('poster-card').nth(5)).toBeVisible();
+      // Update 3: the cards fall in one by one; measure once they have landed.
+      await list.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))));
+      const tops = await list.getByTestId('poster-card').evaluateAll((els) => els.slice(0, 6).map((e) => Math.round(e.getBoundingClientRect().top)));
       expect(tops.slice(0, 5).every((t) => t === tops[0])).toBe(true);
       expect(tops[5]).toBeGreaterThan(tops[0]);
     }

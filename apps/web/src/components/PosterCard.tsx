@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link } from './AppLink';
 import { Star, Trophy } from 'lucide-react';
 import { DishArt } from './DishArt';
 import { formatNT, formatRating, plural } from '../lib/format';

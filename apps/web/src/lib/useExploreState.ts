@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { qs } from './api';
 import { CATEGORIES, type Market } from './types';
@@ -55,18 +55,51 @@ export function toParams(f: Filters, page = 1) {
   return next;
 }
 
+/** The API path for a set of filters. Shared with lib/prefetch.ts, so prefetched answers use the same cache key. */
+export function explorePath(f: Filters, page: number) {
+  return `/dishes${qs({
+    q: f.q,
+    market: f.market,
+    category: f.category,
+    min: f.min,
+    max: f.max,
+    exclude: f.exclude.join(','),
+    sort: f.sort,
+    page,
+    pageSize: PAGE_SIZE,
+  })}`;
+}
+
+/** The page number in the URL, clamped to the API's range. */
+export function readPage(sp: URLSearchParams) {
+  return Math.min(1000, Math.max(1, Number(sp.get('page') ?? 1) || 1));
+}
+
 /**
  * URL-backed Explore state. Typing (search, min and max price) is debounced
  * by 300 ms; the debounced value is applied on top of the LATEST filters, so
  * clicking a market or category while typing never loses either change.
+ * "Latest" means the last filters asked for, not the URL: with the data
+ * router a click's new address can land a moment later, and building on the
+ * URL then would undo that click.
  */
 export function useExploreState(markets?: Market[]) {
   const [sp, setSp] = useSearchParams();
   const applied = useMemo(() => readFilters(sp), [sp]);
-  const page = Math.min(1000, Math.max(1, Number(sp.get('page') ?? 1) || 1)); // the API's page range
+  const page = readPage(sp);
 
+  // The filters most recently asked for; the URL catches up (and Back/Forward resets it).
+  const latest = useRef(applied);
+  useEffect(() => {
+    latest.current = applied;
+  }, [applied]);
+
+  // Filter changes never jump to the top of the page (Update 3: ScrollRestoration resets scroll on every other navigation).
   const apply = useCallback(
-    (f: Filters, nextPage = 1, replace = false) => setSp(toParams(f, nextPage), { replace }),
+    (f: Filters, nextPage = 1, replace = false) => {
+      latest.current = f;
+      setSp(toParams(f, nextPage), { replace, preventScrollReset: true });
+    },
     [setSp],
   );
 
@@ -80,7 +113,11 @@ export function useExploreState(markets?: Market[]) {
 
   useEffect(() => {
     if (query === applied.q && min === applied.min && max === applied.max) return;
-    const t = window.setTimeout(() => apply({ ...applied, q: query, min, max }), 300);
+    const t = window.setTimeout(() => {
+      const base = latest.current;
+      if (query === base.q && min === base.min && max === base.max) return; // already asked for
+      apply({ ...base, q: query, min, max });
+    }, 300);
     return () => window.clearTimeout(t);
   }, [query, min, max, applied, apply]);
 
@@ -90,19 +127,9 @@ export function useExploreState(markets?: Market[]) {
     if (!markets.some((m) => String(m.market_id) === applied.market)) apply({ ...applied, market: '' }, page, true);
   }, [markets, applied, apply, page]);
 
-  const set = useCallback((patch: Partial<Filters>) => apply({ ...applied, q: query, min, max, ...patch }), [apply, applied, query, min, max]);
+  const set = useCallback((patch: Partial<Filters>) => apply({ ...latest.current, q: query, min, max, ...patch }), [apply, query, min, max]);
 
-  const path = `/dishes${qs({
-    q: applied.q,
-    market: applied.market,
-    category: applied.category,
-    min: applied.min,
-    max: applied.max,
-    exclude: applied.exclude.join(','),
-    sort: applied.sort,
-    page,
-    pageSize: PAGE_SIZE,
-  })}`;
+  const path = explorePath(applied, page);
 
   return {
     applied,
@@ -115,9 +142,11 @@ export function useExploreState(markets?: Market[]) {
     max,
     setMax,
     set,
-    setPage: (p: number) => apply({ ...applied, q: query, min, max }, p),
-    toggleExclude: (id: string) =>
-      set({ exclude: applied.exclude.includes(id) ? applied.exclude.filter((x) => x !== id) : [...applied.exclude, id] }),
+    setPage: (p: number) => apply({ ...latest.current, q: query, min, max }, p),
+    toggleExclude: (id: string) => {
+      const now = latest.current.exclude;
+      set({ exclude: now.includes(id) ? now.filter((x) => x !== id) : [...now, id] });
+    },
     clearAll: () => apply({ ...DEFAULTS }),
     /** Filters other than the search text and sort that are active. */
     activeCount: [applied.market, applied.category, applied.min, applied.max].filter(Boolean).length + applied.exclude.length,

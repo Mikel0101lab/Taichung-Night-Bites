@@ -5,7 +5,7 @@ import { requireOwner } from '../auth.js';
 import { execute, select, selectOne, withTransaction } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
 import { MAX_IMAGES_PER_ITEM, MAX_UPLOAD_BYTES, processAndStore, removeStored } from '../media.js';
-import { COVER_SUBQUERY, MENU_ITEM_RATINGS_SUBQUERY, REF_PHOTO_JOIN } from '../sql/queries.js';
+import { COVER_SUBQUERY, LISTING_PHOTO_JOIN, MENU_ITEM_RATINGS_SUBQUERY, listingPhoto } from '../sql/queries.js';
 import {
   approvedStallUpdateBody,
   idParam,
@@ -274,7 +274,7 @@ const OWNER_ITEM_COLUMNS = `
   COALESCE(mi.display_name, d.dish_name) AS item_name,
   d.dish_id, d.dish_name, d.category, d.description AS dish_description, d.illustration_key AS dish_illustration_key,
   r.avg_rating, COALESCE(r.review_count, 0) AS review_count,
-  c.storage_key AS cover_key, rp.file_base AS ref_photo,
+  c.storage_key AS cover_key, ${listingPhoto('file_base')} AS ref_photo,
   (SELECT COUNT(*) FROM Menu_Item_Image img WHERE img.menu_item_id = mi.menu_item_id) AS image_count`;
 
 ownerRouter.get('/stalls/:id/menu-items', async (req, res) => {
@@ -286,12 +286,12 @@ ownerRouter.get('/stalls/:id/menu-items', async (req, res) => {
      JOIN Dish d ON d.dish_id = mi.dish_id
      LEFT JOIN (${MENU_ITEM_RATINGS_SUBQUERY}) r ON r.menu_item_id = mi.menu_item_id
      LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
-     ${REF_PHOTO_JOIN}
+     ${LISTING_PHOTO_JOIN}
      WHERE mi.stall_id = ?
      ORDER BY FIELD(mi.status, 'published', 'draft', 'archived'), item_name`,
     [id],
   );
-  res.json({ stall: { stall_id: stall.stall_id, stall_name: stall.stall_name, status: stall.status }, items });
+  res.json({ stall: { stall_id: stall.stall_id, stall_name: stall.stall_name, status: stall.status }, items, maxImages: MAX_IMAGES_PER_ITEM });
 });
 
 ownerRouter.get('/menu-items/:id', async (req, res) => {
@@ -304,7 +304,7 @@ ownerRouter.get('/menu-items/:id', async (req, res) => {
      JOIN Stall s ON s.stall_id = mi.stall_id
      LEFT JOIN (${MENU_ITEM_RATINGS_SUBQUERY}) r ON r.menu_item_id = mi.menu_item_id
      LEFT JOIN (${COVER_SUBQUERY}) c ON c.menu_item_id = mi.menu_item_id
-     ${REF_PHOTO_JOIN}
+     ${LISTING_PHOTO_JOIN}
      WHERE mi.menu_item_id = ?`,
     [id],
   );

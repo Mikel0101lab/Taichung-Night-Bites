@@ -374,7 +374,7 @@ adminRouter.get('/menu-items', async (req, res) => {
     menuItems: await select(
       `SELECT mi.menu_item_id, mi.price_ntd, mi.status, mi.is_available, mi.display_name,
               s.stall_id, s.stall_name, s.status AS stall_status, m.market_id, m.name AS market_name,
-              d.dish_id, d.dish_name,
+              d.dish_id, d.dish_name, d.category, d.illustration_key,
               (SELECT COUNT(*) FROM Menu_Item_Image img WHERE img.menu_item_id = mi.menu_item_id) AS image_count,
               (SELECT COUNT(*) FROM Review rv WHERE rv.menu_item_id = mi.menu_item_id) AS review_count
        FROM Menu_Item mi

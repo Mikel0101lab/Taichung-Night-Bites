@@ -130,7 +130,8 @@ test.describe('Home (round 2)', () => {
     const about = item.getByRole('button', { name: /^About / });
     await about.scrollIntoViewIfNeeded();
     const size = (await about.boundingBox())!;
-    expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
+    // Rounded: while the card is still easing in, Chrome can report 43.99997 for a 44 px button.
+    expect(Math.round(Math.min(size.width, size.height))).toBeGreaterThanOrEqual(44);
     await about.click();
     await expect(about).toHaveAttribute('aria-expanded', 'true');
     await expect(item.getByText('About this dish')).toBeVisible();
@@ -359,6 +360,7 @@ test.describe('Price Comparison (round 2)', () => {
     await page.getByLabel('First name').fill('E2E');
     await page.getByLabel('Last name').fill('Tester');
     await page.getByLabel('Nickname').fill(`e2e_${id}`);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click(); // step 2: Login details
     await page.getByLabel('Email').fill(`e2e_${id}@example.test`);
     await page.getByLabel('Password', { exact: true }).fill('E2ePassword123');
     await page.getByRole('button', { name: 'Create User account' }).click();
@@ -393,19 +395,50 @@ test.describe('Price Comparison (round 2)', () => {
     await expect(page.getByText('Best rated')).toHaveCount(0);
   });
 
-  // D19: the stall's own photo, else the labelled reference photo (never a silent swap), else the dish poster.
-  test('a stall card without its own photo shows the labelled reference photo, else the dish poster', async ({ page }) => {
+  // Update 3 (replaces D19): a stall card shows the stall's own photo, else its stall front, never the
+  // dish's general photo (ref_own 0). Master prompt, Task 2: the summary shows the cartoon, no photo.
+  test('a stall card without its own photo shows its stall front, never the repeated reference photo', async ({ page }) => {
     await rewrite(page, '/api/compare/dishes/13', (body) => {
       body.offers = body.offers.slice(0, 2);
-      Object.assign(body.offers[0], { cover_key: null, ref_photo: 'fried-chicken-cutlet' });
-      Object.assign(body.offers[1], { cover_key: null, ref_photo: null, ref_credit: null });
+      // The dish's general photo, whatever its file is called (replacement photos get new names).
+      Object.assign(body.offers[0], { cover_key: null, ref_photo: body.dish.ref_photo, ref_own: 0 });
+      Object.assign(body.offers[1], { cover_key: null, ref_photo: null, ref_credit: null, ref_own: 0 });
     });
     await page.goto('/compare?dish=13');
-    const [ref, none] = [cards(page).nth(0), cards(page).nth(1)];
-    await expect(ref.locator('.offer-photo img')).toHaveAttribute('src', '/images/dishes/fried-chicken-cutlet-480.webp');
-    await expect(ref.getByText('Reference photo', { exact: true }).filter({ visible: true })).toHaveCount(1);
-    await expect(none.locator('.offer-photo img')).toHaveAttribute('data-illustration', 'chicken-cutlet');
-    await expect(none.getByText('Reference photo', { exact: true })).toHaveCount(0);
+    for (const card of [cards(page).nth(0), cards(page).nth(1)]) {
+      await expect(card.locator('.offer-photo .stall-banner')).toBeVisible();
+      await expect(card.locator('.offer-photo img')).toHaveCount(0);
+      await expect(card.getByText('Reference photo', { exact: true })).toHaveCount(0);
+    }
+    await expect(page.locator('main img[src*="/images/dishes/"]')).toHaveCount(0);
+  });
+
+  // Update 3 follow-up: a stall's listing can have its own reference photo (a different photo of the
+  // same dish), so stalls selling one dish show different photos. It is still labelled.
+  test('a stall card with its own reference photo shows it, labelled, next to the stall fronts', async ({ page, isMobile }) => {
+    let dishPhoto = '';
+    await rewrite(page, '/api/compare/dishes/13', (body) => {
+      body.offers = body.offers.slice(0, 2);
+      dishPhoto = body.dish.ref_photo;
+      // popcorn-chicken is simply another photo file the site ships; any file other than the dish's works.
+      Object.assign(body.offers[0], { cover_key: null, ref_photo: 'popcorn-chicken', ref_credit: 'Photo: Test, CC0', ref_own: 1 });
+      Object.assign(body.offers[1], { cover_key: null, ref_photo: body.dish.ref_photo, ref_own: 0 });
+    });
+    await page.goto('/compare?dish=13');
+    const own = cards(page).nth(0);
+    await expect(own.locator('.offer-photo img')).toHaveAttribute('src', /\/images\/dishes\/popcorn-chicken-/);
+    // Phone rows have a 72 px thumbnail, so the badge shrinks to a short "Ref. photo" tag there.
+    await expect(own.locator('.offer-photo [title^="Reference photo"]')).toHaveCount(1);
+    if (isMobile) {
+      await expect(own.getByText('Ref. photo', { exact: true })).toBeVisible();
+    } else {
+      await expect(own.getByText('Reference photo', { exact: true })).toBeVisible();
+      await expect(own.getByText('Ref. photo', { exact: true })).toBeHidden();
+    }
+    await expect(cards(page).nth(1).locator('.offer-photo .stall-banner')).toBeVisible();
+    expect(dishPhoto).not.toBe('popcorn-chicken');
+    // Only the stall's own photo: the summary shows the dish's cartoon (master prompt, Task 2).
+    await expect(page.locator('main img[src*="/images/dishes/"]')).toHaveCount(1);
   });
 
   test('the Dish box and the summary show the dish poster, and the summary its description', async ({ page }) => {
@@ -413,8 +446,11 @@ test.describe('Price Comparison (round 2)', () => {
     await page.goto('/compare?dish=13');
     const summary = page.locator('.cmp-summary');
     await expect(summary).toContainText(dish.description);
-    await expect(summary.locator('.cmp-summary-art img')).toHaveAttribute('data-illustration', dish.illustration_key);
+    await expect(summary.locator('.cmp-summary-art img[data-illustration]')).toHaveAttribute('data-illustration', dish.illustration_key);
     await expect(page.locator('#cmp-dish img.dd-thumb')).toHaveAttribute('src', `/images/posters/${dish.illustration_key}.svg`);
+    // Master prompt, Task 2: the summary shows the cartoon alone, never the dish's photo or its sticker.
+    await expect(summary.locator('.cmp-summary-art img[src*="/images/dishes/"]')).toHaveCount(0);
+    await expect(summary.locator('.dish-sticker')).toHaveCount(0);
   });
 
   test('a click outside an open box closes it without choosing', async ({ page }) => {
@@ -427,6 +463,39 @@ test.describe('Price Comparison (round 2)', () => {
     await expect(box).toHaveAttribute('aria-expanded', 'false');
     await expect(page.getByRole('listbox')).toHaveCount(0);
     await expect(page).not.toHaveURL(/market=/);
+  });
+});
+
+// Master prompt, Task 2: the dish page hero is the dish's cartoon, large, for every dish; the real
+// photos (with their badge and credit) stay on the stall cards under "Where to get it".
+test.describe('Dish page hero (master prompt)', () => {
+  test('shows the cartoon, with no photo, badge, sticker or credit', async ({ page }) => {
+    const { dish, offers } = await api<{ dish: { dish_name: string; illustration_key: string; ref_photo: string | null }; offers: { ref_own?: number }[] }>(page, '/dishes/13');
+    expect(dish.ref_photo).toBeTruthy(); // a dish that has a photo, so the test proves it is not shown
+    await page.goto('/dishes/13');
+    const hero = page.locator('.dish-hero-art');
+    await expect(hero).toBeVisible();
+    await expect(hero).toHaveAttribute('aria-label', `Illustration of ${dish.dish_name}`);
+    const art = hero.locator(`img[data-illustration="${dish.illustration_key}"]`);
+    await expect(art).toBeVisible();
+    await expect.poll(() => art.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect(hero.locator('img')).toHaveCount(1);
+    await expect(hero.locator('.dish-sticker')).toHaveCount(0);
+    await expect(hero.getByText(/Ref(erence|\.) photo/)).toHaveCount(0);
+    await expect(page.getByText('A reference photo of the dish, not from a stall')).toHaveCount(0);
+    // The stall cards still show the stalls' own photos.
+    const own = offers.filter((o) => Number(o.ref_own) === 1).length;
+    if (own) await expect(page.locator('.offer-photo img[src*="/images/dishes/"]').first()).toBeVisible();
+  });
+
+  test('a dish without its own drawing shows its category emblem there, never a photo', async ({ page }) => {
+    await rewrite(page, '/api/dishes/13', (body) => {
+      body.dish.illustration_key = null;
+    });
+    await page.goto('/dishes/13');
+    const hero = page.locator('.dish-hero-art');
+    await expect(hero.locator('img.dish-art-fallback')).toBeVisible();
+    await expect(hero.locator('img[src*="/images/dishes/"]')).toHaveCount(0);
   });
 });
 

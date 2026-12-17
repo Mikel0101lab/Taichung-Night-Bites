@@ -3,7 +3,11 @@
  * - Sends cookies (same origin) and the CSRF header on writes.
  * - Turns error responses into ApiError with the server's friendly message.
  * - Never pretends a failed save succeeded.
+ * - A successful write marks the read cache stale (lib/apiCache.ts), so
+ *   pages show cached data at once but always ask the server again.
  */
+import { markAllStale } from './apiCache';
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -78,6 +82,7 @@ export async function api<T>(path: string, opts: Options = {}, retried = false):
     const fallback = res.status >= 500 ? 'The server had a problem. Please try again.' : 'The request could not be completed.';
     throw new ApiError(res.status, e.message ?? fallback, e.code, e.fields ?? {}, e.details);
   }
+  if (method !== 'GET') markAllStale();
   return body as T;
 }
 
@@ -122,6 +127,7 @@ export async function uploadWithProgress<T>(
         parsed = null;
       }
       if (xhr.status >= 200 && xhr.status < 300) {
+        markAllStale();
         resolve(parsed as T);
         return;
       }

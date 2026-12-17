@@ -4,29 +4,34 @@
  * Every action is checked again by the server (requireOwner plus an
  * ownership check on each stall, listing, and photo). This UI only makes
  * those rules easy to follow; it is not the security boundary.
+ *
+ * Update 3: the area stays mounted between tabs (a pill slides to the
+ * current one); headings show at once and placeholders keep the final
+ * height; a menu loads together with the stall list; only the listing you
+ * act on is busy; photos pop in, slide when reordered and shrink away.
  */
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
-import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router';
-import {
-  ArrowDown,
-  ArrowUp,
-  Camera,
-  ClipboardList,
-  ImagePlus,
-  PencilLine,
-  Plus,
-  RefreshCw,
-  Send,
-  Store,
-  Trash2,
-  Undo2,
-} from 'lucide-react';
-import { PhotoComingSoon } from '../../components/Photo';
-import { ConfirmDialog, EmptyState, ErrorState, Field, Skeleton, Stars, StatusMessage, useSubmitGuard } from '../../components/ui';
+import { Fragment, useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import { Navigate, Route, Routes, matchPath, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowDown, ArrowUp, Camera, Check, ClipboardList, ImagePlus, PencilLine, Plus, RefreshCw, Search, Send, Store, Trash2, Undo2 } from 'lucide-react';
+import { Link } from '../../components/AppLink';
+import { DishArt } from '../../components/DishArt';
+import { DishThumb } from '../../components/DishThumb';
+import { StallFrontHeader } from '../../components/StallFront';
+import { StallBanner, StallSign } from '../../components/StallSign';
+import { AnimatedHeight } from '../../components/controls/AnimatedHeight';
+import { Dropdown } from '../../components/controls/Dropdown';
+import { SegmentedControl } from '../../components/controls/SegmentedControl';
+import { TabNav, type TabNavItem } from '../../components/controls/TabNav';
+import { CardListSkeleton, CountUp, PanelSection as Section, TilesSkeleton, fieldError, rowIndex, useAction, useRowBusy, type Status } from '../../components/panel';
+import { useToast } from '../../components/Toast';
+import { ConfirmDialog, EmptyState, ErrorState, Field, Skeleton, Stars, StatusMessage } from '../../components/ui';
 import { mediaUrl } from '../../content/assets';
 import { ApiError, api, uploadWithProgress } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { DUR, EASE, EASE_IN, MOTION } from '../../lib/motion';
 import { useApi } from '../../lib/useApi';
+import { useDebounced } from '../../lib/useDebounced';
 import { CATEGORIES, type Category, type Market } from '../../lib/types';
 import { categoryLabel, formatDate, formatNT, formatRating, plural } from '../../lib/format';
 
@@ -89,9 +94,12 @@ interface OwnerItem {
   dish_name: string;
   category: Category;
   dish_description: string | null;
+  dish_illustration_key: string | null;
   avg_rating: number | null;
   review_count: number;
   cover_key: string | null;
+  /** The dish's reference photo: what customers see until the stall adds its own. */
+  ref_photo: string | null;
   image_count: number;
   stall_name?: string;
   stall_status?: StallStatus;
@@ -104,6 +112,16 @@ interface OwnerImage {
   width: number;
   height: number;
   byte_size?: number;
+}
+
+interface PublicOffer {
+  menu_item_id: number;
+  stall_id: number;
+  stall_name: string;
+  market_name: string;
+  price_ntd: number;
+  avg_rating: number | null;
+  review_count: number;
 }
 
 /* ---------------------------------------------------------------- helpers */
@@ -121,63 +139,15 @@ const ITEM_STATUS: Record<ItemStatus, { label: string; chip: string }> = {
   archived: { label: 'Archived', chip: '' },
 };
 
+const LIVE: StallStatus[] = ['approved', 'suspended'];
+const shortMarket = (name: string) => name.replace(/ Night Market$/, '');
+
 function StallChip({ status }: { status: StallStatus }) {
   const s = STALL_STATUS[status];
-  return <span className={`chip ${s.chip}`}>{s.label}</span>;
-}
-
-type Status = { kind: 'success' | 'error'; text: string } | null;
-
-function useAction() {
-  const [status, setStatus] = useState<Status>(null);
-  const [fields, setFields] = useState<Record<string, string[] | undefined>>({});
-  const [busy, setBusy] = useState(false);
-  const guard = useSubmitGuard();
-  const run = (fn: () => Promise<unknown>, success: string, after?: (result: any) => void) =>
-    guard(async () => {
-      setBusy(true);
-      setStatus(null);
-      setFields({});
-      try {
-        const result = await fn();
-        setStatus({ kind: 'success', text: success });
-        after?.(result);
-      } catch (e) {
-        const err = e as ApiError;
-        setFields(err.fields ?? {});
-        setStatus({ kind: 'error', text: err.message });
-      } finally {
-        setBusy(false);
-      }
-    });
-  return { status, setStatus, fields, busy, run };
-}
-
-const fieldError = (f: Record<string, string[] | undefined>, k: string) => f[k]?.[0];
-
-function Section({ title, description, action, children }: { title: string; description?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
-    <section>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-3xl md:text-4xl" tabIndex={-1} data-page-heading>
-            {title}
-          </h1>
-          {description && <p className="mt-1 max-w-2xl text-muted">{description}</p>}
-        </div>
-        {action}
-      </div>
-      <div className="mt-6">{children}</div>
-    </section>
-  );
-}
-
-function Loading() {
-  return (
-    <div role="status" aria-label="Loading">
-      <Skeleton className="h-10 w-64" />
-      <Skeleton className="mt-6 h-48" />
-    </div>
+    <span key={status} className={`chip anim-pop ${s.chip}`}>
+      {s.label}
+    </span>
   );
 }
 
@@ -185,30 +155,29 @@ function Loading() {
 function useApprovedStalls() {
   const stalls = useApi<{ stalls: OwnerStall[] }>('/owner/stalls');
   const [sp, setSp] = useSearchParams();
-  const approved = (stalls.data?.stalls ?? []).filter((s) => s.status === 'approved' || s.status === 'suspended');
-  const wanted = Number(sp.get('stall'));
+  const approved = (stalls.data?.stalls ?? []).filter((s) => LIVE.includes(s.status));
+  const wanted = Number(sp.get('stall')) || 0;
   const selected = approved.find((s) => s.stall_id === wanted) ?? approved[0];
+  // When the stall is already in the address, its listings load together with the stall list (no waiting in line).
+  const stallId = stalls.data ? (selected?.stall_id ?? null) : wanted || null;
   const select = (id: number) => {
     const next = new URLSearchParams(sp);
     next.set('stall', String(id));
-    setSp(next, { replace: true });
+    setSp(next, { replace: true, preventScrollReset: true });
   };
-  return { stalls, approved, selected, select };
+  return { stalls, approved, selected, select, stallId };
 }
 
 function StallPicker({ approved, selected, onSelect }: { approved: OwnerStall[]; selected?: OwnerStall; onSelect: (id: number) => void }) {
   if (approved.length <= 1) return null;
+  const value = String(selected?.stall_id ?? '');
+  const options = approved.map((s) => ({ value: String(s.stall_id), label: s.stall_name, sub: shortMarket(s.market_name) }));
+  if (approved.length <= 4)
+    return <SegmentedControl className="mb-5" label="Stall" hideLabel={false} value={value} onChange={(v) => onSelect(Number(v))} options={options} />;
   return (
-    <label className="mb-5 flex max-w-sm flex-col gap-1">
-      <span className="field-label">Stall</span>
-      <select className="input" value={selected?.stall_id ?? ''} onChange={(e) => onSelect(Number(e.target.value))}>
-        {approved.map((s) => (
-          <option key={s.stall_id} value={s.stall_id}>
-            {s.stall_name} · {s.market_name.replace(' Night Market', '')}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="mb-5 max-w-sm">
+      <Dropdown id="owner-stall" label="Stall" size="compact" searchable value={value} onChange={(v) => onSelect(Number(v))} options={options} />
+    </div>
   );
 }
 
@@ -227,6 +196,24 @@ function NoApprovedStall() {
   );
 }
 
+/** A form-shaped placeholder for the editors. */
+function FormSkeleton() {
+  return (
+    <div role="status" aria-label="Loading" className="card grid gap-5 p-5 md:p-6">
+      <div className="grid gap-5 md:grid-cols-2">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i}>
+            <Skeleton className="mb-2 h-4 w-32" />
+            <Skeleton className="h-11 rounded-[12px]" />
+          </div>
+        ))}
+      </div>
+      <Skeleton className="h-28 rounded-[12px]" />
+      <Skeleton className="h-11 w-40 rounded-full" />
+    </div>
+  );
+}
+
 /* --------------------------------------------------------------- overview */
 interface OverviewData {
   stallsByStatus: Partial<Record<StallStatus, number>>;
@@ -238,27 +225,35 @@ interface OverviewData {
 function Overview() {
   const { user } = useAuth();
   const { data, error, reload } = useApi<OverviewData>('/owner/overview');
-  if (error) return <ErrorState error={error} onRetry={reload} />;
-  if (!data) return <Loading />;
+  const title = `Welcome, ${user?.first_name ?? 'owner'}`;
+  const description = 'Your stalls, listings, and what customers are saying.';
+  if (error)
+    return (
+      <Section title={title} description={description}>
+        <ErrorState error={error} onRetry={reload} />
+      </Section>
+    );
+  if (!data)
+    return (
+      <Section title={title} description={description}>
+        <TilesSkeleton count={6} className="grid grid-cols-2 gap-3 md:grid-cols-3" />
+      </Section>
+    );
   const s = data.stallsByStatus;
   const totalStalls = Object.values(s).reduce((a, b) => a + (b ?? 0), 0);
-  const tiles: [string, ReactNode, string][] = [
+  const tiles: [string, number | string, string][] = [
     ['Approved stalls', s.approved ?? 0, '/owner/stalls'],
     ['Applications under review', s.pending ?? 0, '/owner/applications'],
     ['Published listings', data.listings?.published ?? 0, '/owner/menu'],
     ['Draft listings', data.listings?.drafts ?? 0, '/owner/menu'],
     ['Sold out now', data.listings?.sold_out ?? 0, '/owner/menu'],
-    [
-      'Average rating',
-      data.reviews?.review_count ? `${formatRating(data.reviews.avg_rating)} ★` : '—',
-      '/owner/menu',
-    ],
+    ['Average rating', data.reviews?.review_count ? `${formatRating(data.reviews.avg_rating)} ★` : '—', '/owner/menu'],
   ];
 
   return (
-    <Section title={`Welcome, ${user?.first_name ?? 'owner'}`} description="Your stalls, listings, and what customers are saying.">
+    <Section title={title} description={description}>
       {totalStalls === 0 ? (
-        <div className="card p-6">
+        <div className="card anim-fade-up p-6">
           <Store size={26} className="text-accent" aria-hidden="true" />
           <h2 className="mt-3 text-2xl">List your first stall</h2>
           <p className="mt-1 max-w-xl text-muted">
@@ -269,19 +264,19 @@ function Overview() {
           </Link>
         </div>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
-          {tiles.map(([label, n, to]) => (
-            <li key={label}>
+        <ul className="stagger grid grid-cols-2 gap-3 md:grid-cols-3">
+          {tiles.map(([label, n, to], i) => (
+            <li key={label} style={rowIndex(i)}>
               <Link to={to} className="card card-interactive block h-full p-4">
                 <span className="text-sm text-muted">{label}</span>
-                <span className="tabular block text-3xl font-bold">{n}</span>
+                <span className="tabular block text-3xl font-bold">{typeof n === 'number' ? <CountUp value={n} /> : n}</span>
               </Link>
             </li>
           ))}
         </ul>
       )}
       {(s.rejected ?? 0) > 0 && (
-        <p role="status" className="mt-5 rounded-xl bg-danger-soft p-4 text-sm">
+        <p role="status" className="anim-fade-up mt-5 rounded-xl bg-danger-soft p-4 text-sm">
           <strong>{plural(s.rejected ?? 0, 'application needs', 'applications need')} changes.</strong>{' '}
           <Link to="/owner/applications" className="link">
             Review the notes
@@ -293,9 +288,9 @@ function Overview() {
       {data.recentReviews.length === 0 ? (
         <p className="mt-3 text-muted">No reviews of your listings yet.</p>
       ) : (
-        <ul className="mt-3 divide-y divide-line rounded-[16px] border border-line bg-surface">
-          {data.recentReviews.map((r) => (
-            <li key={r.review_id} className="px-4 py-3 text-[0.95rem]">
+        <ul className="stagger mt-3 divide-y divide-line rounded-[16px] border border-line bg-surface">
+          {data.recentReviews.map((r, i) => (
+            <li key={r.review_id} className="px-4 py-3 text-[0.95rem]" style={rowIndex(i + 3)}>
               <div className="flex flex-wrap items-center gap-x-2">
                 <span className="font-semibold">{r.nickname}</span>
                 <Stars value={r.rating} size={13} />
@@ -318,7 +313,7 @@ function Overview() {
 /* ---------------------------------------------------- stalls / applications */
 function StallList({ mode }: { mode: 'stalls' | 'applications' }) {
   const { data, error, reload } = useApi<{ stalls: OwnerStall[] }>('/owner/stalls');
-  const wanted: StallStatus[] = mode === 'stalls' ? ['approved', 'suspended'] : ['draft', 'pending', 'rejected'];
+  const wanted: StallStatus[] = mode === 'stalls' ? LIVE : ['draft', 'pending', 'rejected'];
   const newButton = (
     <Link to="/owner/stalls/new" className="btn btn-primary">
       <Plus size={16} aria-hidden="true" /> New application
@@ -327,61 +322,63 @@ function StallList({ mode }: { mode: 'stalls' | 'applications' }) {
   const title = mode === 'stalls' ? 'My stalls' : 'Applications';
   const description =
     mode === 'stalls' ? 'Approved stalls that appear on the site.' : 'Stalls you have started, submitted, or need to revise. Each one is reviewed before going live.';
-
-  if (error)
-    return (
-      <Section title={title}>
-        <ErrorState error={error} onRetry={reload} />
-      </Section>
-    );
-  if (!data) return <Loading />;
-  const list = data.stalls.filter((s) => wanted.includes(s.status));
+  const list = (data?.stalls ?? []).filter((s) => wanted.includes(s.status));
 
   return (
     <Section title={title} description={description} action={newButton}>
-      {list.length === 0 ? (
+      {error ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : !data ? (
+        <div role="status" aria-label="Loading" className="grid gap-4 md:grid-cols-2">
+          <Skeleton className="h-72 rounded-[20px]" />
+          <Skeleton className="h-72 rounded-[20px]" />
+        </div>
+      ) : list.length === 0 ? (
         <EmptyState title={mode === 'stalls' ? 'No approved stalls yet' : 'No open applications'}>
           {mode === 'stalls' ? 'Once an administrator approves an application, the stall appears here.' : 'Start an application to list a new stall.'}
         </EmptyState>
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2">
-          {list.map((s) => (
-            <li key={s.stall_id} className="card flex flex-col p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-xl">{s.stall_name}</h2>
-                  <p className="text-sm text-muted">
-                    {s.market_name}
-                    {s.location_note ? ` · ${s.location_note}` : ''}
-                  </p>
+        <ul className="stagger grid gap-4 md:grid-cols-2">
+          {list.map((s, i) => (
+            <li key={s.stall_id} className="card flex flex-col overflow-hidden" style={rowIndex(i)}>
+              <StallBanner stallId={s.stall_id} name={s.stall_name} className="h-32 border-b border-line" />
+              <div className="flex flex-1 flex-col p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="text-xl">{s.stall_name}</h2>
+                    <p className="text-sm text-muted">
+                      {s.market_name}
+                      {s.location_note ? ` · ${s.location_note}` : ''}
+                    </p>
+                  </div>
+                  <StallChip status={s.status} />
                 </div>
-                <StallChip status={s.status} />
-              </div>
-              <p className="mt-2 text-sm text-muted">{STALL_STATUS[s.status].note}</p>
-              {s.decision_reason && (s.status === 'rejected' || s.status === 'suspended') && (
-                <p className="mt-2 rounded-lg bg-danger-soft p-3 text-sm">
-                  <strong>Reviewer note:</strong> {s.decision_reason}
-                </p>
-              )}
-              <p className="mt-2 text-sm text-muted">
-                {s.status === 'pending' && s.submitted_at ? `Submitted ${formatDate(s.submitted_at)} · ` : ''}
-                {plural(s.listing_count, 'listing')}
-              </p>
-              <div className="mt-auto flex flex-wrap gap-2 pt-4">
-                <Link to={`/owner/stalls/${s.stall_id}`} className="btn btn-secondary btn-sm">
-                  <PencilLine size={14} aria-hidden="true" /> {s.status === 'approved' ? 'Edit details' : 'Open'}
-                  <span className="sr-only"> {s.stall_name}</span>
-                </Link>
-                {s.status === 'approved' && (
-                  <>
-                    <Link to={`/owner/menu?stall=${s.stall_id}`} className="btn btn-secondary btn-sm">
-                      <ClipboardList size={14} aria-hidden="true" /> Menu
-                    </Link>
-                    <Link to={`/stalls/${s.stall_id}`} className="btn btn-quiet btn-sm">
-                      View public page
-                    </Link>
-                  </>
+                <p className="mt-2 text-sm text-muted">{STALL_STATUS[s.status].note}</p>
+                {s.decision_reason && (s.status === 'rejected' || s.status === 'suspended') && (
+                  <p className="mt-2 rounded-lg bg-danger-soft p-3 text-sm">
+                    <strong>Reviewer note:</strong> {s.decision_reason}
+                  </p>
                 )}
+                <p className="mt-2 text-sm text-muted">
+                  {s.status === 'pending' && s.submitted_at ? `Submitted ${formatDate(s.submitted_at)} · ` : ''}
+                  {plural(s.listing_count, 'listing')}
+                </p>
+                <div className="mt-auto flex flex-wrap gap-2 pt-4">
+                  <Link to={`/owner/stalls/${s.stall_id}`} className="btn btn-secondary btn-sm">
+                    <PencilLine size={14} aria-hidden="true" /> {s.status === 'approved' ? 'Edit details' : 'Open'}
+                    <span className="sr-only"> {s.stall_name}</span>
+                  </Link>
+                  {s.status === 'approved' && (
+                    <>
+                      <Link to={`/owner/menu?stall=${s.stall_id}`} className="btn btn-secondary btn-sm">
+                        <ClipboardList size={14} aria-hidden="true" /> Menu
+                      </Link>
+                      <Link to={`/stalls/${s.stall_id}`} className="btn btn-quiet btn-sm">
+                        View public page
+                      </Link>
+                    </>
+                  )}
+                </div>
               </div>
             </li>
           ))}
@@ -422,6 +419,8 @@ function StallEditor() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const a = useAction();
   const stall = detail.data?.stall;
+  // The preview's awning colours come from the name, so they settle once typing pauses.
+  const previewName = useDebounced(form.stall_name, 400);
 
   useEffect(() => {
     if (!stall) return;
@@ -437,15 +436,24 @@ function StallEditor() {
     });
   }, [stall]);
 
-  if (!isNew && detail.error) return <ErrorState error={detail.error} onRetry={detail.reload} />;
-  if (!isNew && !stall) return <Loading />;
+  if (!isNew && detail.error)
+    return (
+      <Section title="Stall">
+        <ErrorState error={detail.error} onRetry={detail.reload} />
+      </Section>
+    );
+  if (!isNew && !stall)
+    return (
+      <Section title="Stall">
+        <FormSkeleton />
+      </Section>
+    );
 
   const status: StallStatus = stall?.status ?? 'draft';
   const fullEdit = isNew || status === 'draft' || status === 'rejected';
   const limitedEdit = status === 'approved';
   const readOnly = !fullEdit && !limitedEdit;
-  const set = (k: keyof StallForm) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
-    setForm({ ...form, [k]: e.target.value });
+  const set = (k: keyof StallForm) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
 
   const body = limitedEdit
     ? { location_note: form.location_note, description: form.description, public_phone: form.public_phone, public_email: form.public_email }
@@ -454,8 +462,12 @@ function StallEditor() {
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (isNew) {
-      void a.run(() => api<{ stall_id: number }>('/owner/stalls', { method: 'POST', body }), 'Saved as a draft. Submit it when you are ready.', (r) =>
-        navigate(`/owner/stalls/${r.stall_id}`, { replace: true }),
+      // The editor reopens on the new stall, so the confirmation travels as a toast.
+      void a.run(
+        () => api<{ stall_id: number }>('/owner/stalls', { method: 'POST', body }),
+        'Saved as a draft. Submit it when you are ready.',
+        (r) => navigate(`/owner/stalls/${r.stall_id}`, { replace: true }),
+        'toast',
       );
     } else {
       void a.run(() => api(`/owner/stalls/${stall!.stall_id}`, { method: 'PUT', body }), 'Changes saved.', detail.reload);
@@ -479,10 +491,11 @@ function StallEditor() {
       () => api(`/owner/stalls/${stall!.stall_id}`, { method: 'DELETE' }),
       'Application deleted.',
       () => navigate('/owner/applications', { replace: true }),
+      'toast',
     );
 
   const input = (k: keyof StallForm, label: string, opts: { hint?: string; type?: string; disabled?: boolean; required?: boolean; autoComplete?: string } = {}) => (
-    <Field id={`stall-${k}`} label={label} error={fieldError(a.fields, k)} hint={opts.hint}>
+    <Field id={`stall-${k}`} label={label} error={fieldError(a.fieldErrors, k)} hint={opts.hint}>
       <input
         id={`stall-${k}`}
         className="input"
@@ -492,8 +505,8 @@ function StallEditor() {
         disabled={readOnly || opts.disabled || a.busy}
         required={opts.required}
         autoComplete={opts.autoComplete ?? 'off'}
-        aria-invalid={!!fieldError(a.fields, k)}
-        aria-describedby={fieldError(a.fields, k) ? `stall-${k}-error` : opts.hint ? `stall-${k}-hint` : undefined}
+        aria-invalid={!!fieldError(a.fieldErrors, k)}
+        aria-describedby={fieldError(a.fieldErrors, k) ? `stall-${k}-error` : opts.hint ? `stall-${k}-hint` : undefined}
       />
     </Field>
   );
@@ -509,30 +522,54 @@ function StallEditor() {
           <strong>Reviewer note:</strong> {stall.decision_reason}
         </p>
       )}
-      <form onSubmit={save} className="card grid gap-5 p-5 md:p-6" noValidate>
-        <fieldset className="grid gap-5 md:grid-cols-2" disabled={readOnly}>
+      <section className="stall-preview mb-6" aria-labelledby="stall-preview-title">
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4">
+          <h2 id="stall-preview-title" className="text-lg">
+            Preview your stall
+          </h2>
+          <p className="text-sm text-muted">
+            The top of your public stall page. It updates as you type{isNew ? '; the awning colours are set when you save the draft' : ''}.
+          </p>
+        </div>
+        <StallFrontHeader
+          preview
+          signName={previewName.trim() || 'Your stall'}
+          stall={{
+            stall_id: stall?.stall_id ?? 0,
+            stall_name: form.stall_name.trim() || 'Your stall name',
+            location_note: form.location_note.trim() || null,
+            description: form.description.trim() || 'Tell visitors what you sell and what makes it worth the queue.',
+            market_id: Number(form.market_id) || 0,
+            market_name: markets.data?.markets.find((m) => String(m.market_id) === form.market_id)?.name ?? 'Pick a market',
+          }}
+        />
+      </section>
+      <form onSubmit={save} className="card grid grid-cols-1 gap-5 p-5 md:p-6" noValidate>
+        <fieldset className="grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2" disabled={readOnly}>
           <legend className="mb-1 text-lg font-bold md:col-span-2">Public listing</legend>
-          <Field id="stall-market_id" label="Market" error={fieldError(a.fields, 'market_id')} hint={limitedEdit ? 'Ask an administrator to change the market.' : undefined}>
-            <select
-              id="stall-market_id"
-              className="input"
-              value={form.market_id}
-              onChange={set('market_id')}
-              disabled={!fullEdit || a.busy}
-              aria-invalid={!!fieldError(a.fields, 'market_id')}
-            >
-              <option value="">Choose a market</option>
-              {(markets.data?.markets ?? []).map((m) => (
-                <option key={m.market_id} value={m.market_id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <div className="md:col-span-2">
+            {markets.data ? (
+              <SegmentedControl
+                label="Market"
+                hideLabel={false}
+                value={form.market_id}
+                disabled={!fullEdit || a.busy}
+                onChange={(v) => setForm({ ...form, market_id: v })}
+                options={markets.data.markets.map((m) => ({ value: String(m.market_id), label: shortMarket(m.name), ariaLabel: m.name }))}
+              />
+            ) : (
+              <Skeleton className="h-12 w-80 max-w-full rounded-full" />
+            )}
+            {fieldError(a.fieldErrors, 'market_id') ? (
+              <p className="field-error">{fieldError(a.fieldErrors, 'market_id')}</p>
+            ) : (
+              limitedEdit && <p className="mt-1 text-sm text-muted">Ask an administrator to change the market.</p>
+            )}
+          </div>
           {input('stall_name', 'Stall name', { disabled: !fullEdit, required: true, hint: limitedEdit ? 'Ask an administrator to rename an approved stall.' : undefined })}
           {input('location_note', 'Where to find it (optional)', { hint: 'For example “Near the main arch, left side”.' })}
           <div className="md:col-span-2">
-            <Field id="stall-description" label="About the stall" error={fieldError(a.fields, 'description')} hint="What you sell and what makes it worth the queue. 10–500 characters.">
+            <Field id="stall-description" label="About the stall" error={fieldError(a.fieldErrors, 'description')} hint="What you sell and what makes it worth the queue. 10–500 characters.">
               <textarea
                 id="stall-description"
                 className="input min-h-28"
@@ -540,8 +577,8 @@ function StallEditor() {
                 value={form.description}
                 onChange={set('description')}
                 disabled={readOnly || a.busy}
-                aria-invalid={!!fieldError(a.fields, 'description')}
-                aria-describedby={fieldError(a.fields, 'description') ? 'stall-description-error' : 'stall-description-hint'}
+                aria-invalid={!!fieldError(a.fieldErrors, 'description')}
+                aria-describedby={fieldError(a.fieldErrors, 'description') ? 'stall-description-error' : 'stall-description-hint'}
               />
             </Field>
           </div>
@@ -550,7 +587,7 @@ function StallEditor() {
         </fieldset>
 
         {!limitedEdit && (
-          <fieldset className="grid gap-5 border-t border-line pt-5 md:grid-cols-2" disabled={readOnly}>
+          <fieldset className="grid min-w-0 grid-cols-1 gap-5 border-t border-line pt-5 md:grid-cols-2" disabled={readOnly}>
             <legend className="mb-1 pt-5 text-lg font-bold md:col-span-2">Contact for the reviewer (private)</legend>
             {input('applicant_name', 'Contact person', { required: true, autoComplete: 'name' })}
             {input('applicant_phone', 'Contact phone', { type: 'tel', required: true, autoComplete: 'tel' })}
@@ -588,9 +625,9 @@ function StallEditor() {
           <h2 id="history-title" className="text-2xl">
             History
           </h2>
-          <ol className="mt-3 space-y-3 border-l-2 border-line pl-5">
-            {detail.data.history.map((h) => (
-              <li key={h.history_id} className="relative">
+          <ol className="stagger mt-3 space-y-3 border-l-2 border-line pl-5">
+            {detail.data.history.map((h, i) => (
+              <li key={h.history_id} className="relative" style={rowIndex(i)}>
                 <span className="absolute top-1.5 -left-[27px] h-3 w-3 rounded-full border-2 border-surface bg-accent" aria-hidden="true" />
                 <p className="text-[0.95rem]">
                   <StallChip status={h.to_status} />{' '}
@@ -617,8 +654,10 @@ function StallEditor() {
 function ItemStatusChips({ item }: { item: OwnerItem }) {
   return (
     <span className="flex flex-wrap gap-1.5">
-      <span className={`chip ${ITEM_STATUS[item.status].chip}`}>{ITEM_STATUS[item.status].label}</span>
-      {item.status !== 'archived' && !item.is_available && <span className="chip chip-warning">Sold out</span>}
+      <span key={item.status} className={`chip anim-pop ${ITEM_STATUS[item.status].chip}`}>
+        {ITEM_STATUS[item.status].label}
+      </span>
+      {item.status !== 'archived' && !item.is_available && <span className="chip chip-warning anim-pop">Sold out</span>}
     </span>
   );
 }
@@ -633,62 +672,86 @@ function itemBody(item: OwnerItem, patch: Partial<{ is_available: boolean }> = {
   };
 }
 
-function MenuManager() {
-  const { stalls, approved, selected, select } = useApprovedStalls();
-  const items = useApi<{ stall: { stall_id: number; stall_name: string; status: StallStatus }; items: OwnerItem[] }>(
-    selected ? `/owner/stalls/${selected.stall_id}/menu-items` : null,
+/** The listing's picture: its own cover, else the dish's reference photo (as customers see it), with the cartoon sticker. */
+function ItemThumb({ item, className }: { item: OwnerItem; className: string }) {
+  return (
+    <DishThumb
+      coverKey={item.cover_key}
+      refPhoto={item.ref_photo}
+      illustrationKey={item.illustration_key ?? item.dish_illustration_key}
+      category={item.category}
+      alt=""
+      className={className}
+    />
   );
-  const a = useAction();
-  const [showArchived, setShowArchived] = useState(false);
+}
 
-  if (stalls.error) return <ErrorState error={stalls.error} onRetry={stalls.reload} />;
-  if (!stalls.data) return <Loading />;
-  if (!selected)
+function MenuManager() {
+  const { stalls, approved, selected, select, stallId } = useApprovedStalls();
+  const items = useApi<{ stall: { stall_id: number; stall_name: string; status: StallStatus }; items: OwnerItem[] }>(stallId ? `/owner/stalls/${stallId}/menu-items` : null);
+  const busy = useRowBusy();
+  const toast = useToast();
+  const [problem, setProblem] = useState<Status>(null);
+  const [showArchived, setShowArchived] = useState(false);
+  const description = 'Drafts are private. Publish a listing to show it on your stall page. Sold-out listings stay visible but can’t be added to snack plans.';
+
+  if (stalls.error)
+    return (
+      <Section title="Menu">
+        <ErrorState error={stalls.error} onRetry={stalls.reload} />
+      </Section>
+    );
+  if (stalls.data && !selected)
     return (
       <Section title="Menu">
         <NoApprovedStall />
       </Section>
     );
 
-  const suspended = selected.status === 'suspended';
+  const suspended = selected?.status === 'suspended';
+  const run = (item: OwnerItem, fn: () => Promise<unknown>, done: string) =>
+    busy.track(item.menu_item_id, async () => {
+      try {
+        await fn();
+        setProblem(null);
+        toast(done);
+        items.reload();
+      } catch (e) {
+        setProblem({ kind: 'error', text: (e as ApiError).message });
+      }
+    });
   const act = (item: OwnerItem, action: 'publish' | 'unpublish' | 'archive' | 'restore', done: string) =>
-    a.run(() => api(`/owner/menu-items/${item.menu_item_id}/${action}`, { method: 'POST' }), done, items.reload);
+    run(item, () => api(`/owner/menu-items/${item.menu_item_id}/${action}`, { method: 'POST' }), done);
   const toggleSoldOut = (item: OwnerItem) =>
-    a.run(
+    run(
+      item,
       () => api(`/owner/menu-items/${item.menu_item_id}`, { method: 'PUT', body: itemBody(item, { is_available: !item.is_available }) }),
       item.is_available ? `${item.item_name} is marked sold out.` : `${item.item_name} is back in stock.`,
-      items.reload,
     );
 
   const all = items.data?.items ?? [];
   const visible = all.filter((i) => showArchived || i.status !== 'archived');
   const archivedCount = all.filter((i) => i.status === 'archived').length;
+  const addLink = selected && !suspended && (
+    <Link to={`/owner/menu/new?stall=${selected.stall_id}`} className="btn btn-primary">
+      <Plus size={16} aria-hidden="true" /> Add menu item
+    </Link>
+  );
 
   return (
-    <Section
-      title="Menu"
-      description="Drafts are private. Publish a listing to show it on your stall page. Sold-out listings stay visible but can’t be added to snack plans."
-      action={
-        !suspended && (
-          <Link to={`/owner/menu/new?stall=${selected.stall_id}`} className="btn btn-primary">
-            <Plus size={16} aria-hidden="true" /> Add menu item
-          </Link>
-        )
-      }
-    >
-      <StallPicker approved={approved} selected={selected} onSelect={select} />
-      {suspended && (
-        <p className="mb-5 rounded-xl bg-danger-soft p-4 text-sm">This stall is suspended, so its menu is hidden and changes are paused.</p>
-      )}
-      <StatusMessage kind={a.status?.kind ?? null}>{a.status?.text}</StatusMessage>
+    <Section title="Menu" description={description} action={addLink}>
+      {stalls.data ? <StallPicker approved={approved} selected={selected} onSelect={select} /> : null}
+      {suspended && <p className="mb-5 rounded-xl bg-danger-soft p-4 text-sm">This stall is suspended, so its menu is hidden and changes are paused.</p>}
+      <StatusMessage kind={problem?.kind ?? null}>{problem?.text}</StatusMessage>
       {items.error ? (
         <ErrorState error={items.error} onRetry={items.reload} />
       ) : !items.data ? (
-        <Skeleton className="h-48" />
+        <CardListSkeleton count={3} height="h-36" />
       ) : all.length === 0 ? (
         <EmptyState
           title="No menu items yet"
           action={
+            selected &&
             !suspended && (
               <Link to={`/owner/menu/new?stall=${selected.stall_id}`} className="btn btn-primary">
                 Add your first item
@@ -697,89 +760,98 @@ function MenuManager() {
           }
         />
       ) : (
-        <>
+        <div key={stallId ?? 0} className={items.loading ? 'cascade-waiting' : ''}>
           {CATEGORIES.map((cat) => {
             const group = visible.filter((i) => i.category === cat);
             if (group.length === 0) return null;
             return (
               <section key={cat} className="mb-8" aria-labelledby={`cat-${cat.replace(' ', '-')}`}>
                 <h2 id={`cat-${cat.replace(' ', '-')}`} className="mb-3 text-xl">
-                  {categoryLabel(cat)} <span className="text-muted tabular">({group.length})</span>
+                  {categoryLabel(cat)} <span className="tabular text-muted">({group.length})</span>
                 </h2>
-                <ul className="space-y-3">
-                  {group.map((item) => (
-                    <li key={item.menu_item_id} className={`card flex flex-col gap-4 p-4 sm:flex-row ${item.status === 'archived' ? 'opacity-75' : ''}`}>
-                      <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl">
-                        {item.cover_key ? (
-                          <img src={mediaUrl(item.cover_key, 'thumb')} alt="" className="h-full w-full object-cover" loading="lazy" />
-                        ) : (
-                          <PhotoComingSoon compact label="No photo yet" />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <h3 className="text-lg leading-snug font-bold">{item.item_name}</h3>
-                            {item.display_name && item.display_name !== item.dish_name && <p className="text-sm text-muted">Catalog dish: {item.dish_name}</p>}
+                <ul className="stagger relative space-y-3">
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    {group.map((item, i) => {
+                      const rowBusy = busy.isBusy(item.menu_item_id);
+                      return (
+                        <motion.li
+                          key={item.menu_item_id}
+                          layout="position"
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0, transition: { duration: DUR.reveal, ease: EASE } }}
+                          exit={{ opacity: 0, scale: 0.97, transition: { duration: DUR.feedback, ease: EASE_IN } }}
+                          transition={MOTION.layout}
+                          style={rowIndex(i)}
+                          aria-busy={rowBusy || undefined}
+                          className={`card flex flex-col gap-4 p-4 sm:flex-row ${item.status === 'archived' ? 'opacity-75' : ''}`}
+                        >
+                          <ItemThumb item={item} className="h-24 w-24 shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div>
+                                <h3 className="text-lg leading-snug font-bold">{item.item_name}</h3>
+                                {item.display_name && item.display_name !== item.dish_name && <p className="text-sm text-muted">Catalog dish: {item.dish_name}</p>}
+                              </div>
+                              <span className="price-tag text-lg">{formatNT(item.price_ntd)}</span>
+                            </div>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+                              <ItemStatusChips item={item} />
+                              <span>{item.image_count ? plural(item.image_count, 'photo') : item.ref_photo ? 'Reference photo shown' : 'No photo yet'}</span>
+                              <span>{item.review_count ? `${formatRating(item.avg_rating)} ★ · ${plural(item.review_count, 'review')}` : 'No reviews yet'}</span>
+                            </div>
+                            {!suspended && (
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                {item.status !== 'archived' && (
+                                  <Link to={`/owner/menu/${item.menu_item_id}`} className="btn btn-secondary btn-sm">
+                                    <PencilLine size={14} aria-hidden="true" /> Edit<span className="sr-only"> {item.item_name}</span>
+                                  </Link>
+                                )}
+                                {item.status !== 'archived' && (
+                                  <Link to={`/owner/photos/${item.menu_item_id}`} className="btn btn-secondary btn-sm">
+                                    <Camera size={14} aria-hidden="true" /> Photos<span className="sr-only"> of {item.item_name}</span>
+                                  </Link>
+                                )}
+                                {item.status === 'draft' && (
+                                  <button className="btn btn-primary btn-sm" disabled={rowBusy} onClick={() => void act(item, 'publish', `${item.item_name} is published.`)}>
+                                    Publish
+                                  </button>
+                                )}
+                                {item.status === 'published' && (
+                                  <>
+                                    <button className="btn btn-secondary btn-sm" disabled={rowBusy} onClick={() => void toggleSoldOut(item)}>
+                                      {item.is_available ? 'Mark sold out' : 'Back in stock'}
+                                    </button>
+                                    <button className="btn btn-quiet btn-sm" disabled={rowBusy} onClick={() => void act(item, 'unpublish', `${item.item_name} is back in drafts.`)}>
+                                      Unpublish
+                                    </button>
+                                  </>
+                                )}
+                                {item.status !== 'archived' ? (
+                                  <button className="btn btn-quiet btn-sm" disabled={rowBusy} onClick={() => void act(item, 'archive', `${item.item_name} is archived.`)}>
+                                    Archive
+                                  </button>
+                                ) : (
+                                  <button className="btn btn-secondary btn-sm" disabled={rowBusy} onClick={() => void act(item, 'restore', `${item.item_name} is restored as a draft.`)}>
+                                    <RefreshCw size={14} aria-hidden="true" /> Restore
+                                  </button>
+                                )}
+                              </div>
+                            )}
                           </div>
-                          <span className="tabular text-lg font-bold">{formatNT(item.price_ntd)}</span>
-                        </div>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-                          <ItemStatusChips item={item} />
-                          <span>{plural(item.image_count, 'photo')}</span>
-                          <span>{item.review_count ? `${formatRating(item.avg_rating)} ★ · ${plural(item.review_count, 'review')}` : 'No reviews yet'}</span>
-                        </div>
-                        {!suspended && (
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            {item.status !== 'archived' && (
-                              <Link to={`/owner/menu/${item.menu_item_id}`} className="btn btn-secondary btn-sm">
-                                <PencilLine size={14} aria-hidden="true" /> Edit<span className="sr-only"> {item.item_name}</span>
-                              </Link>
-                            )}
-                            {item.status !== 'archived' && (
-                              <Link to={`/owner/photos/${item.menu_item_id}`} className="btn btn-secondary btn-sm">
-                                <Camera size={14} aria-hidden="true" /> Photos<span className="sr-only"> of {item.item_name}</span>
-                              </Link>
-                            )}
-                            {item.status === 'draft' && (
-                              <button className="btn btn-primary btn-sm" disabled={a.busy} onClick={() => void act(item, 'publish', `${item.item_name} is published.`)}>
-                                Publish
-                              </button>
-                            )}
-                            {item.status === 'published' && (
-                              <>
-                                <button className="btn btn-secondary btn-sm" disabled={a.busy} onClick={() => void toggleSoldOut(item)}>
-                                  {item.is_available ? 'Mark sold out' : 'Back in stock'}
-                                </button>
-                                <button className="btn btn-quiet btn-sm" disabled={a.busy} onClick={() => void act(item, 'unpublish', `${item.item_name} is back in drafts.`)}>
-                                  Unpublish
-                                </button>
-                              </>
-                            )}
-                            {item.status !== 'archived' ? (
-                              <button className="btn btn-quiet btn-sm" disabled={a.busy} onClick={() => void act(item, 'archive', `${item.item_name} is archived.`)}>
-                                Archive
-                              </button>
-                            ) : (
-                              <button className="btn btn-secondary btn-sm" disabled={a.busy} onClick={() => void act(item, 'restore', `${item.item_name} is restored as a draft.`)}>
-                                <RefreshCw size={14} aria-hidden="true" /> Restore
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </li>
-                  ))}
+                        </motion.li>
+                      );
+                    })}
+                  </AnimatePresence>
                 </ul>
               </section>
             );
           })}
           {archivedCount > 0 && (
-            <button className="btn btn-quiet btn-sm" onClick={() => setShowArchived((v) => !v)}>
+            <button className="disclosure-button" aria-expanded={showArchived} onClick={() => setShowArchived((v) => !v)}>
               {showArchived ? 'Hide archived' : `Show archived (${archivedCount})`}
             </button>
           )}
-        </>
+        </div>
       )}
     </Section>
   );
@@ -789,13 +861,18 @@ interface CatalogDish {
   dish_id: number;
   dish_name: string;
   category: Category;
+  illustration_key?: string | null;
   aliases?: string | null;
   stall_count?: number;
 }
 
 /** "Bubble-Milk  Tea" -> "bubblemilktea"; also folds full-width characters. */
 const normalizeName = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, '');
-const aliasList = (d: CatalogDish) => (d.aliases ?? '').split(',').map((a) => a.trim()).filter(Boolean);
+const aliasList = (d: CatalogDish) =>
+  (d.aliases ?? '')
+    .split(',')
+    .map((a) => a.trim())
+    .filter(Boolean);
 
 /** Catalog dishes whose name or alias contains the search text. */
 function searchDishes(dishes: CatalogDish[], query: string) {
@@ -820,7 +897,10 @@ function searchDishes(dishes: CatalogDish[], query: string) {
 function similarDishes(dishes: CatalogDish[], name: string) {
   const q = normalizeName(name);
   if (q.length < 3) return [];
-  const words = name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4);
+  const words = name
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length >= 4);
   return dishes.filter((d) => {
     const names = [d.dish_name, ...aliasList(d)];
     return names.some((n) => {
@@ -830,6 +910,36 @@ function similarDishes(dishes: CatalogDish[], name: string) {
       return words.some((w) => theirs.includes(w));
     });
   });
+}
+
+/** Other stalls that already sell the chosen dish (public listings), as small cards. */
+function SellersOf({ dishId, ownStallId }: { dishId: number; ownStallId: number }) {
+  const { data } = useApi<{ offers: PublicOffer[] }>(`/compare/dishes/${dishId}`);
+  if (!data) return <Skeleton className="mt-3 h-16 rounded-xl" />;
+  const others = data.offers.filter((o) => o.stall_id !== ownStallId);
+  if (!others.length) return <p className="mt-2 text-sm text-muted">No other stall lists this dish yet, so yours will be the first.</p>;
+  return (
+    <div className="mt-3">
+      <p className="text-sm font-semibold">Also sold at</p>
+      <ul className="stagger mt-2 grid gap-2 sm:grid-cols-2">
+        {others.slice(0, 6).map((o, i) => (
+          <li key={o.menu_item_id} className="seller-card" style={rowIndex(i)}>
+            <span className="h-10 w-12 shrink-0 overflow-hidden rounded-lg" aria-hidden="true">
+              <StallSign stallId={o.stall_id} name={o.stall_name} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 leading-snug font-semibold">{o.stall_name}</span>
+              <span className="block text-xs text-muted">
+                {shortMarket(o.market_name)}
+                {o.review_count ? ` · ${formatRating(o.avg_rating)} ★` : ''}
+              </span>
+            </span>
+            <span className="price-tag">{formatNT(o.price_ntd)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 function ItemEditor() {
@@ -866,12 +976,21 @@ function ItemEditor() {
     }));
   }, [item]);
 
-  if (!isNew && existing.error) return <ErrorState error={existing.error} onRetry={existing.reload} />;
-  if (!isNew && !item) return <Loading />;
+  if (!isNew && existing.error)
+    return (
+      <Section title="Menu item">
+        <ErrorState error={existing.error} onRetry={existing.reload} />
+      </Section>
+    );
+  if (!isNew && !item)
+    return (
+      <Section title="Menu item">
+        <FormSkeleton />
+      </Section>
+    );
   if (isNew && !stallId) return <Navigate to="/owner/menu" replace />;
 
-  const set = (k: keyof typeof form) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
-    setForm({ ...form, [k]: e.target.value });
+  const set = (k: keyof typeof form) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
   const price = Number(form.price_ntd);
 
   const save = (e: FormEvent) => {
@@ -891,21 +1010,20 @@ function ItemEditor() {
         () => api<{ menu_item_id: number }>(`/owner/stalls/${stallId}/menu-items`, { method: 'POST', body }),
         'Saved as a draft. Add photos, then publish it.',
         (r) => navigate(`/owner/menu/${r.menu_item_id}`, { replace: true }),
+        'toast',
       );
     } else {
-      void a.run(
-        () => api(`/owner/menu-items/${item!.menu_item_id}`, { method: 'PUT', body: { ...shared, illustration_key: item!.illustration_key } }),
-        'Changes saved.',
-        existing.reload,
-      );
+      void a.run(() => api(`/owner/menu-items/${item!.menu_item_id}`, { method: 'PUT', body: { ...shared, illustration_key: item!.illustration_key } }), 'Changes saved.', existing.reload);
     }
   };
 
-  const transition = (action: 'publish' | 'unpublish', done: string) =>
-    a.run(() => api(`/owner/menu-items/${item!.menu_item_id}/${action}`, { method: 'POST' }), done, existing.reload);
+  const transition = (action: 'publish' | 'unpublish', done: string) => a.run(() => api(`/owner/menu-items/${item!.menu_item_id}/${action}`, { method: 'POST' }), done, existing.reload);
 
   const backTo = `/owner/menu?stall=${isNew ? stallId : item!.stall_id}`;
-  const err = (k: string) => fieldError(a.fields, k);
+  const err = (k: string) => fieldError(a.fieldErrors, k);
+  const catalog = dishes.data?.dishes ?? [];
+  const chosen = catalog.find((d) => String(d.dish_id) === form.dish_id);
+  const results = searchDishes(catalog, dishQuery);
 
   return (
     <Section
@@ -919,6 +1037,7 @@ function ItemEditor() {
     >
       {!isNew && (
         <div className="mb-5 flex flex-wrap items-center gap-3">
+          <ItemThumb item={item!} className="h-16 w-16" />
           <ItemStatusChips item={item!} />
           <Link to={`/owner/photos/${item!.menu_item_id}`} className="btn btn-secondary btn-sm">
             <Camera size={14} aria-hidden="true" /> Photos ({existing.data!.images.length}/{existing.data!.maxImages})
@@ -941,151 +1060,157 @@ function ItemEditor() {
         </div>
       )}
 
-      <form onSubmit={save} className="card grid gap-5 p-5 md:p-6" noValidate>
+      <form onSubmit={save} className="card grid grid-cols-1 gap-5 p-5 md:p-6" noValidate>
         {isNew ? (
-          <fieldset className="grid gap-4">
-            <legend className="field-label">Dish</legend>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Where the dish comes from">
-              {(
-                [
-                  ['catalog', 'Pick from the catalog'],
-                  ['new', 'Add a new dish'],
-                ] as const
-              ).map(([v, label]) => (
-                <label key={v} className={`chip min-h-10 cursor-pointer border px-4 ${dishMode === v ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface'}`}>
-                  <input type="radio" className="sr-only" name="dish-mode" checked={dishMode === v} onChange={() => setDishMode(v)} />
-                  {label}
-                </label>
-              ))}
-            </div>
-            {dishMode === 'catalog' ? (
-              <div>
-                <label htmlFor="item-dish-search" className="field-label">
-                  Find the dish you sell
-                </label>
-                <input
-                  id="item-dish-search"
-                  type="search"
-                  className="input"
-                  placeholder="e.g. braised pork, boba, 滷肉飯"
-                  value={dishQuery}
-                  onChange={(e) => setDishQuery(e.target.value)}
-                  aria-describedby="item-dish-hint"
-                />
-                <p id="item-dish-hint" className="mt-1.5 text-sm text-muted">
-                  Choosing the existing dish puts your price next to other stalls on Compare Prices. Your own listing name can still differ.
-                </p>
-                {(() => {
-                  const results = searchDishes(dishes.data?.dishes ?? [], dishQuery);
-                  return (
-                    <>
-                      <div
-                        role="radiogroup"
-                        aria-label="Catalog dishes"
-                        aria-invalid={!!err('dish_id')}
-                        className="mt-3 max-h-72 divide-y divide-line overflow-y-auto rounded-xl border border-line bg-surface"
-                      >
-                        {!dishes.data ? (
-                          <p className="p-3 text-sm text-muted">Loading the catalog…</p>
-                        ) : results.length === 0 ? (
-                          <p className="p-3 text-sm text-muted">No dish in the catalog matches “{dishQuery}”.</p>
-                        ) : (
-                          results.map(({ dish: d, via }) => (
-                            <label
-                              key={d.dish_id}
-                              className={`flex cursor-pointer items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-raised ${
-                                form.dish_id === String(d.dish_id) ? 'bg-raised shadow-[inset_3px_0_0_var(--tnb-accent)]' : ''
-                              }`}
-                            >
-                              <span className="flex items-center gap-3">
-                                <input
-                                  type="radio"
-                                  name="item-dish"
-                                  value={d.dish_id}
-                                  checked={form.dish_id === String(d.dish_id)}
-                                  onChange={() => setForm((f) => ({ ...f, dish_id: String(d.dish_id) }))}
-                                  className="accent-[var(--tnb-accent)]"
-                                />
-                                <span>
-                                  <span className="font-semibold">{d.dish_name}</span>
-                                  <span className="block text-xs text-muted">
-                                    {categoryLabel(d.category)}
-                                    {via ? ` · also called “${via}”` : ''}
-                                  </span>
-                                </span>
-                              </span>
-                              <span className="shrink-0 text-xs text-muted">{plural(d.stall_count ?? 0, 'stall')}</span>
-                            </label>
-                          ))
-                        )}
-                      </div>
-                      {err('dish_id') && <p className="field-error mt-1.5">{err('dish_id')}</p>}
-                      <p className="mt-3 text-sm text-muted">
-                        Not in the list?{' '}
-                        <button
-                          type="button"
-                          className="link"
-                          onClick={() => {
-                            setDishMode('new');
-                            if (dishQuery && !form.new_name) setForm((f) => ({ ...f, new_name: dishQuery }));
-                          }}
-                        >
-                          Add a new dish to the catalog
-                        </button>
-                      </p>
-                    </>
-                  );
-                })()}
-              </div>
-            ) : (
-              <div className="grid gap-4 md:grid-cols-2">
-                <Field id="item-new-name" label="Dish name" error={err('new_dish.dish_name') ?? err('dish_name')}>
-                  <input id="item-new-name" className="input" value={form.new_name} onChange={set('new_name')} />
-                </Field>
-                {(() => {
-                  const similar = similarDishes(dishes.data?.dishes ?? [], form.new_name);
-                  if (!similar.length) return null;
-                  return (
-                    <div className="anim-fade rounded-xl border border-line bg-warning-soft p-4 text-sm md:col-span-2" role="status">
-                      <p className="font-semibold">Already in the catalog? Using the existing dish keeps Compare Prices accurate.</p>
-                      <ul className="mt-2 flex flex-wrap gap-2">
-                        {similar.slice(0, 6).map((d) => (
-                          <li key={d.dish_id}>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => {
-                                setForm((f) => ({ ...f, dish_id: String(d.dish_id) }));
-                                setDishQuery(d.dish_name);
-                                setDishMode('catalog');
-                              }}
-                            >
-                              Use “{d.dish_name}”
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                      <p className="mt-2 text-muted">If yours is a different food (for example beef noodles rather than pork noodles), keep adding it as new.</p>
+          <div className="grid grid-cols-1 gap-4">
+            <SegmentedControl
+              label="Dish"
+              hideLabel={false}
+              value={dishMode}
+              onChange={(v) => setDishMode(v as 'catalog' | 'new')}
+              options={[
+                { value: 'catalog', label: 'Pick from the catalog' },
+                { value: 'new', label: 'Add a new dish' },
+              ]}
+            />
+            <AnimatedHeight>
+              {dishMode === 'catalog' ? (
+                <div key="catalog" className="swap-in">
+                  {chosen && (
+                    <div key={chosen.dish_id} className="chosen-dish mb-3">
+                      <span className="admin-thumb h-14 w-14" aria-hidden="true">
+                        <DishArt illustrationKey={chosen.illustration_key} category={chosen.category} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5 text-xs font-bold tracking-[0.1em] text-accent uppercase">
+                          <Check size={14} aria-hidden="true" /> Selected
+                        </span>
+                        <span className="block truncate text-lg font-bold">{chosen.dish_name}</span>
+                        <span className="block text-sm text-muted">
+                          {categoryLabel(chosen.category)} · {plural(chosen.stall_count ?? 0, 'stall')}
+                        </span>
+                      </span>
                     </div>
-                  );
-                })()}
-                <Field id="item-new-category" label="Category" error={err('new_dish.category') ?? err('category')}>
-                  <select id="item-new-category" className="input" value={form.new_category} onChange={set('new_category')}>
-                    {CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {categoryLabel(c)}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <div className="md:col-span-2">
-                  <Field id="item-new-description" label="About the dish (optional)" hint="A general description, shared by every stall that sells it.">
-                    <textarea id="item-new-description" className="input min-h-20" maxLength={1000} value={form.new_description} onChange={set('new_description')} />
-                  </Field>
+                  )}
+                  <label htmlFor="item-dish-search" className="field-label">
+                    Find the dish you sell
+                  </label>
+                  <span className="chips-search mt-0">
+                    <Search size={16} aria-hidden="true" />
+                    <input
+                      id="item-dish-search"
+                      type="search"
+                      placeholder="e.g. braised pork, boba, 滷肉飯"
+                      value={dishQuery}
+                      onChange={(e) => setDishQuery(e.target.value)}
+                      aria-describedby="item-dish-hint"
+                    />
+                  </span>
+                  <p id="item-dish-hint" className="mt-1.5 text-sm text-muted">
+                    Choosing the existing dish puts your price next to other stalls on Price Comparison. Your own listing name can still differ.
+                  </p>
+                  <div role="radiogroup" aria-label="Catalog dishes" aria-invalid={!!err('dish_id')} className="catalog-list mt-3">
+                    {!dishes.data ? (
+                      <p className="p-3 text-sm text-muted">Loading the catalog…</p>
+                    ) : results.length === 0 ? (
+                      <p className="p-3 text-sm text-muted">No dish in the catalog matches “{dishQuery}”.</p>
+                    ) : (
+                      results.map(({ dish: d, via }) => (
+                        <label key={d.dish_id} className="catalog-option" data-selected={form.dish_id === String(d.dish_id) || undefined}>
+                          <input
+                            type="radio"
+                            name="item-dish"
+                            value={d.dish_id}
+                            checked={form.dish_id === String(d.dish_id)}
+                            onChange={() => setForm((f) => ({ ...f, dish_id: String(d.dish_id) }))}
+                            className="sr-only"
+                          />
+                          <span className="admin-thumb" aria-hidden="true">
+                            <DishArt illustrationKey={d.illustration_key} category={d.category} />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-semibold">{d.dish_name}</span>
+                            <span className="block text-xs text-muted">
+                              {categoryLabel(d.category)}
+                              {via ? ` · also called “${via}”` : ''}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-xs text-muted">{plural(d.stall_count ?? 0, 'stall')}</span>
+                          <span className="catalog-tick" aria-hidden="true">
+                            <Check size={14} strokeWidth={3} />
+                          </span>
+                        </label>
+                      ))
+                    )}
+                  </div>
+                  {err('dish_id') && <p className="field-error mt-1.5">{err('dish_id')}</p>}
+                  {chosen && <SellersOf key={chosen.dish_id} dishId={chosen.dish_id} ownStallId={stallId} />}
+                  <p className="mt-3 text-sm text-muted">
+                    Not in the list?{' '}
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        setDishMode('new');
+                        if (dishQuery && !form.new_name) setForm((f) => ({ ...f, new_name: dishQuery }));
+                      }}
+                    >
+                      Add a new dish to the catalog
+                    </button>
+                  </p>
                 </div>
-              </div>
-            )}
-          </fieldset>
+              ) : (
+                <div key="new" className="swap-in grid gap-4 md:grid-cols-2">
+                  <Field id="item-new-name" label="Dish name" error={err('new_dish.dish_name') ?? err('dish_name')}>
+                    <input id="item-new-name" className="input" value={form.new_name} onChange={set('new_name')} />
+                  </Field>
+                  {(() => {
+                    const similar = similarDishes(catalog, form.new_name);
+                    if (!similar.length) return null;
+                    return (
+                      <div className="anim-fade rounded-xl border border-line bg-warning-soft p-4 text-sm md:col-span-2" role="status">
+                        <p className="font-semibold">Already in the catalog? Using the existing dish keeps Price Comparison accurate.</p>
+                        <ul className="mt-2 flex flex-wrap gap-2">
+                          {similar.slice(0, 6).map((d) => (
+                            <li key={d.dish_id}>
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => {
+                                  setForm((f) => ({ ...f, dish_id: String(d.dish_id) }));
+                                  setDishQuery(d.dish_name);
+                                  setDishMode('catalog');
+                                }}
+                              >
+                                Use “{d.dish_name}”
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="mt-2 text-muted">If yours is a different food (for example beef noodles rather than pork noodles), keep adding it as new.</p>
+                      </div>
+                    );
+                  })()}
+                  <div>
+                    <Dropdown
+                      id="item-new-category"
+                      label="Category"
+                      size="compact"
+                      value={form.new_category}
+                      onChange={(v) => setForm((f) => ({ ...f, new_category: v as Category }))}
+                      options={CATEGORIES.map((c) => ({ value: c, label: categoryLabel(c) }))}
+                    />
+                    {(err('new_dish.category') ?? err('category')) && <p className="field-error">{err('new_dish.category') ?? err('category')}</p>}
+                  </div>
+                  <div className="md:col-span-2">
+                    <Field id="item-new-description" label="About the dish (optional)" hint="A general description, shared by every stall that sells it.">
+                      <textarea id="item-new-description" className="input min-h-20" maxLength={1000} value={form.new_description} onChange={set('new_description')} />
+                    </Field>
+                  </div>
+                </div>
+              )}
+            </AnimatedHeight>
+          </div>
         ) : (
           <p className="text-sm text-muted">
             Catalog dish: <strong className="text-fg">{item!.dish_name}</strong>. The dish can’t change after creation, so existing reviews stay accurate.
@@ -1113,14 +1238,12 @@ function ItemEditor() {
             </Field>
           </div>
         </div>
-        <label className="flex items-center gap-3 text-[0.95rem]">
-          <input
-            type="checkbox"
-            className="h-5 w-5 accent-[var(--tnb-accent)]"
-            checked={form.is_available}
-            onChange={(e) => setForm({ ...form, is_available: e.target.checked })}
-          />
-          In stock (uncheck to show it as sold out)
+        <label className="switch-row">
+          <input type="checkbox" className="switch" checked={form.is_available} onChange={(e) => setForm({ ...form, is_available: e.target.checked })} />
+          <span>
+            <span className="block font-semibold">In stock</span>
+            <span className="block text-sm text-muted">Turn off to show it as sold out.</span>
+          </span>
         </label>
 
         <StatusMessage kind={a.status?.kind ?? null}>{a.status?.text}</StatusMessage>
@@ -1148,11 +1271,17 @@ function checkFile(file: File): string | null {
 }
 
 function PhotosHome() {
-  const { stalls, approved, selected, select } = useApprovedStalls();
-  const items = useApi<{ items: OwnerItem[] }>(selected ? `/owner/stalls/${selected.stall_id}/menu-items` : null);
-  if (stalls.error) return <ErrorState error={stalls.error} onRetry={stalls.reload} />;
-  if (!stalls.data) return <Loading />;
-  if (!selected)
+  const { stalls, approved, selected, select, stallId } = useApprovedStalls();
+  const items = useApi<{ items: OwnerItem[]; maxImages: number }>(stallId ? `/owner/stalls/${stallId}/menu-items` : null);
+  const max = items.data?.maxImages;
+  const description = `Real photos of your food help people choose. The first photo of each listing is its cover.${max ? ` Up to ${max} per listing.` : ''}`;
+  if (stalls.error)
+    return (
+      <Section title="Photos">
+        <ErrorState error={stalls.error} onRetry={stalls.reload} />
+      </Section>
+    );
+  if (stalls.data && !selected)
     return (
       <Section title="Photos">
         <NoApprovedStall />
@@ -1160,29 +1289,32 @@ function PhotosHome() {
     );
   const list = (items.data?.items ?? []).filter((i) => i.status !== 'archived');
   return (
-    <Section title="Photos" description="Real photos of your food help people choose. The first photo of each listing is its cover. Up to 8 per listing.">
-      <StallPicker approved={approved} selected={selected} onSelect={select} />
+    <Section title="Photos" description={description}>
+      {stalls.data ? <StallPicker approved={approved} selected={selected} onSelect={select} /> : null}
       {items.error ? (
         <ErrorState error={items.error} onRetry={items.reload} />
       ) : !items.data ? (
-        <Skeleton className="h-48" />
+        <div role="status" aria-label="Loading" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 3 }, (_, i) => (
+            <Skeleton key={i} className="aspect-[4/3] rounded-[20px]" />
+          ))}
+        </div>
       ) : list.length === 0 ? (
         <EmptyState title="No listings to photograph yet">Add a menu item first.</EmptyState>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((i) => (
-            <li key={i.menu_item_id}>
+        <ul key={stallId ?? 0} className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {list.map((i, n) => (
+            <li key={i.menu_item_id} style={rowIndex(n)}>
               <Link to={`/owner/photos/${i.menu_item_id}`} className="card card-interactive block overflow-hidden">
-                <div className="aspect-[4/3] bg-raised">
-                  {i.cover_key ? (
-                    <img src={mediaUrl(i.cover_key, 'thumb')} alt="" className="h-full w-full object-cover" loading="lazy" />
-                  ) : (
-                    <PhotoComingSoon label="No photo yet" />
-                  )}
+                <div className="relative aspect-[4/3] bg-raised">
+                  <ItemThumb item={i} className="h-full w-full rounded-none" />
+                  {!i.image_count && <span className="chip chip-warning absolute top-2 left-2 shadow-sm">{i.ref_photo ? 'Reference photo for now' : 'No photo yet'}</span>}
                 </div>
                 <div className="flex items-center justify-between gap-2 p-4">
                   <span className="font-bold">{i.item_name}</span>
-                  <span className={`chip ${i.image_count ? '' : 'chip-warning'}`}>{i.image_count}/8</span>
+                  <span className={`chip ${i.image_count ? '' : 'chip-warning'}`}>
+                    {i.image_count}/{items.data!.maxImages}
+                  </span>
                 </div>
               </Link>
             </li>
@@ -1198,6 +1330,7 @@ function PhotoManager() {
   const id = Number(itemId) || 0;
   const { data, error, reload } = useApi<{ item: OwnerItem; images: OwnerImage[]; maxImages: number }>(`/owner/menu-items/${id}`);
   const a = useAction();
+  const toast = useToast();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [alt, setAlt] = useState('');
@@ -1213,6 +1346,9 @@ function PhotoManager() {
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const uploadAbort = useRef<AbortController | null>(null);
+  // Photos that just arrived pop into the grid.
+  const knownImages = useRef<Set<number> | null>(null);
+  const [fresh, setFresh] = useState<Set<number>>(() => new Set());
   useEffect(() => () => uploadAbort.current?.abort(), []);
 
   useEffect(() => {
@@ -1225,13 +1361,42 @@ function PhotoManager() {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  if (error) return <ErrorState error={error} onRetry={reload} />;
-  if (!data) return <Loading />;
+  useEffect(() => {
+    if (!data) return;
+    const ids = new Set(data.images.map((i) => i.image_id));
+    const before = knownImages.current;
+    if (before) {
+      const added = [...ids].filter((x) => !before.has(x));
+      if (added.length) setFresh(new Set(added));
+    }
+    knownImages.current = ids;
+  }, [data]);
+
+  if (error)
+    return (
+      <Section title="Photos">
+        <ErrorState error={error} onRetry={reload} />
+      </Section>
+    );
+  if (!data)
+    return (
+      <Section title="Photos">
+        <div role="status" aria-label="Loading" className="grid gap-6">
+          <Skeleton className="h-56 rounded-[20px]" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Skeleton className="aspect-[4/3] rounded-[20px]" />
+            <Skeleton className="aspect-[4/3] rounded-[20px]" />
+          </div>
+        </div>
+      </Section>
+    );
   const { item, images, maxImages } = data;
   const full = images.length >= maxImages;
   const locked = item.status === 'archived' || item.stall_status === 'suspended';
 
   const uploading = progress !== null;
+  // While a photo uploads, the other photo actions wait, so the order and cover stay consistent.
+  const blocked = a.busy || uploading;
 
   const pick = (f: File | null) => {
     if (!f || uploading) return;
@@ -1245,6 +1410,10 @@ function PhotoManager() {
     const f = e.target.files?.[0] ?? null;
     e.target.value = '';
     pick(f);
+  };
+  // Moving over the drop zone's own picture or text fires dragleave; only leaving the zone itself counts.
+  const onDragLeave = (e: DragEvent<HTMLElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
   };
 
   const upload = async (e?: FormEvent) => {
@@ -1267,7 +1436,7 @@ function PhotoManager() {
       await uploadWithProgress(`/owner/menu-items/${id}/images`, fd, { onProgress: setProgress, signal: controller.signal });
       setFile(null);
       setAlt('');
-      a.setStatus({ kind: 'success', text: 'Photo added.' });
+      toast('Photo added.');
       reload();
     } catch (err) {
       // The chosen photo and description stay, so the owner can try again.
@@ -1284,11 +1453,7 @@ function PhotoManager() {
     const j = index + delta;
     if (j < 0 || j >= order.length) return;
     [order[index], order[j]] = [order[j], order[index]];
-    void a.run(
-      () => api(`/owner/menu-items/${id}/images/order`, { method: 'PUT', body: { image_ids: order } }),
-      j === 0 ? 'New cover photo set.' : 'Order saved.',
-      reload,
-    );
+    void a.run(() => api(`/owner/menu-items/${id}/images/order`, { method: 'PUT', body: { image_ids: order } }), j === 0 ? 'New cover photo set.' : 'Order saved.', reload);
   };
 
   const saveAlt = (img: OwnerImage) =>
@@ -1345,28 +1510,30 @@ function PhotoManager() {
             type="button"
             onClick={() => fileInput.current?.click()}
             disabled={uploading}
-            onDragOver={(e) => {
+            onDragEnter={(e) => {
               e.preventDefault();
               if (!uploading) setDragging(true);
             }}
-            onDragLeave={() => setDragging(false)}
+            onDragOver={(e) => e.preventDefault()}
+            onDragLeave={onDragLeave}
             onDrop={(e) => {
               e.preventDefault();
               setDragging(false);
               pick(e.dataTransfer.files?.[0] ?? null);
             }}
-            className={`flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl border-2 border-dashed bg-raised text-muted transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed ${
-              dragging ? 'border-accent bg-accent-soft text-accent' : 'border-line'
-            }`}
+            className="drop-zone"
+            data-dragging={dragging || undefined}
+            data-uploading={uploading || undefined}
             aria-describedby="photo-rules"
           >
             {preview ? (
-              <img src={preview} alt="Preview of the photo you chose" className="h-full w-full object-cover" />
+              <img key={preview} src={preview} alt="Preview of the photo you chose" className="anim-pop h-full w-full object-cover" />
             ) : (
               <span className="flex flex-col items-center gap-2 px-3 text-center text-sm font-semibold">
-                <ImagePlus size={28} aria-hidden="true" /> {dragging ? 'Drop the photo here' : 'Choose or drop a photo'}
+                <ImagePlus size={28} className="drop-icon" aria-hidden="true" /> {dragging ? 'Drop the photo here' : 'Choose or drop a photo'}
               </span>
             )}
+            {uploading && <span className="drop-progress" style={{ transform: `scaleX(${progress})` }} aria-hidden="true" />}
           </button>
           <input ref={fileInput} type="file" accept={PHOTO_TYPES.join(',')} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={choose} />
           <div className="flex flex-col gap-4">
@@ -1382,7 +1549,7 @@ function PhotoManager() {
               <input id="photo-alt" className="input" maxLength={200} value={alt} disabled={uploading} onChange={(e) => setAlt(e.target.value)} />
             </Field>
             {uploading && (
-              <div>
+              <div className="anim-fade-up">
                 <div className="mb-1 flex justify-between text-sm">
                   <span id="upload-progress-label" className="font-semibold">
                     {progress < 1 ? 'Uploading photo' : 'Saving photo'}
@@ -1441,56 +1608,64 @@ function PhotoManager() {
       <input ref={replaceInput} type="file" accept={PHOTO_TYPES.join(',')} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={doReplace} />
 
       {images.length === 0 ? (
-        <EmptyState title="No photos yet">Until you add one, customers see “Photo coming soon”.</EmptyState>
+        <EmptyState title="No photos yet">
+          {item.ref_photo ? 'Until you add one, customers see a reference photo of the dish, labelled as such.' : 'Until you add one, customers see “Photo coming soon”.'}
+        </EmptyState>
       ) : (
-        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Photos in display order">
-          {images.map((img, i) => (
-            <li key={img.image_id} className="card overflow-hidden">
-              <div className="relative aspect-[4/3] bg-raised">
-                <img src={mediaUrl(img.storage_key, 'thumb')} alt={img.alt_text ?? ''} className="h-full w-full object-cover" loading="lazy" />
-                <span className="chip absolute top-2 left-2 border border-line bg-surface/95">{i === 0 ? 'Cover' : `#${i + 1}`}</span>
-              </div>
-              <div className="grid gap-3 p-4">
-                <label className="flex flex-col gap-1 text-sm">
-                  <span className="font-semibold">Description</span>
-                  <span className="flex gap-2">
-                    <input
-                      className="input min-h-10 py-1.5"
-                      maxLength={200}
-                      value={altDrafts[img.image_id] ?? img.alt_text ?? ''}
-                      onChange={(e) => setAltDrafts({ ...altDrafts, [img.image_id]: e.target.value })}
-                      disabled={locked}
-                    />
-                    <button type="button" className="btn btn-secondary btn-sm" disabled={a.busy || locked} onClick={() => void saveAlt(img)}>
-                      Save
-                    </button>
+        <ol className="relative grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Photos in display order">
+          <AnimatePresence mode="popLayout" initial={false}>
+            {images.map((img, i) => (
+              <motion.li
+                key={img.image_id}
+                layout
+                initial={{ opacity: 0, scale: 0.85 }}
+                animate={{ opacity: 1, scale: 1, transition: { duration: DUR.reveal, ease: EASE } }}
+                exit={{ opacity: 0, scale: 0.8, transition: { duration: DUR.feedback, ease: EASE_IN } }}
+                transition={MOTION.layout}
+                className={`card overflow-hidden ${fresh.has(img.image_id) ? 'photo-fresh' : ''}`}
+              >
+                <div className="relative aspect-[4/3] bg-raised">
+                  <img src={mediaUrl(img.storage_key, 'thumb')} alt={img.alt_text ?? ''} className="h-full w-full object-cover" loading="lazy" />
+                  <span key={i === 0 ? 'cover' : i} className={`chip anim-pop absolute top-2 left-2 border border-line ${i === 0 ? 'chip-accent' : 'bg-surface/95'}`}>
+                    {i === 0 ? 'Cover' : `#${i + 1}`}
                   </span>
-                </label>
-                {!locked && (
-                  <div className="flex flex-wrap gap-1.5">
-                    <button type="button" className="icon-btn" aria-label={`Move photo ${i + 1} earlier`} disabled={a.busy || i === 0} onClick={() => move(i, -1)}>
-                      <ArrowUp size={16} />
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      aria-label={`Move photo ${i + 1} later`}
-                      disabled={a.busy || i === images.length - 1}
-                      onClick={() => move(i, 1)}
-                    >
-                      <ArrowDown size={16} />
-                    </button>
-                    <button type="button" className="btn btn-quiet btn-sm" disabled={a.busy} onClick={() => startReplace(img.image_id)}>
-                      <RefreshCw size={14} aria-hidden="true" /> Replace
-                    </button>
-                    <button type="button" className="btn btn-quiet btn-sm text-danger" disabled={a.busy} onClick={() => setToDelete(img)}>
-                      <Trash2 size={14} aria-hidden="true" /> Delete
-                    </button>
-                  </div>
-                )}
-              </div>
-            </li>
-          ))}
+                </div>
+                <div className="grid gap-3 p-4">
+                  <label className="flex flex-col gap-1 text-sm">
+                    <span className="font-semibold">Description</span>
+                    <span className="flex gap-2">
+                      <input
+                        className="input min-h-10 py-1.5"
+                        maxLength={200}
+                        value={altDrafts[img.image_id] ?? img.alt_text ?? ''}
+                        onChange={(e) => setAltDrafts({ ...altDrafts, [img.image_id]: e.target.value })}
+                        disabled={locked}
+                      />
+                      <button type="button" className="btn btn-secondary btn-sm" disabled={blocked || locked} onClick={() => void saveAlt(img)}>
+                        Save
+                      </button>
+                    </span>
+                  </label>
+                  {!locked && (
+                    <div className="flex flex-wrap gap-1.5">
+                      <button type="button" className="icon-btn" aria-label={`Move photo ${i + 1} earlier`} disabled={blocked || i === 0} onClick={() => move(i, -1)}>
+                        <ArrowUp size={16} />
+                      </button>
+                      <button type="button" className="icon-btn" aria-label={`Move photo ${i + 1} later`} disabled={blocked || i === images.length - 1} onClick={() => move(i, 1)}>
+                        <ArrowDown size={16} />
+                      </button>
+                      <button type="button" className="btn btn-quiet btn-sm" disabled={blocked} onClick={() => startReplace(img.image_id)}>
+                        <RefreshCw size={14} aria-hidden="true" /> Replace
+                      </button>
+                      <button type="button" className="btn btn-quiet btn-sm text-danger" disabled={blocked} onClick={() => setToDelete(img)}>
+                        <Trash2 size={14} aria-hidden="true" /> Delete
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </motion.li>
+            ))}
+          </AnimatePresence>
         </ol>
       )}
 
@@ -1510,8 +1685,22 @@ const OWNER_NAV = [
   ['photos', 'Photos'],
 ] as const;
 
+/**
+ * The Stall Owner area stays mounted while you move between its tabs
+ * (Layout keys <main> by area), so an editor is remounted when its id
+ * changes: one stall's or item's form, upload or message never leaks into
+ * the next one's.
+ */
+function ByParam({ name, children }: { name: string; children: ReactNode }) {
+  const params = useParams();
+  return <Fragment key={params[name] ?? ''}>{children}</Fragment>;
+}
+
 export default function OwnerApp() {
   const { user, ready } = useAuth();
+  const { pathname } = useLocation();
+  const isOwner = user?.role === 'owner';
+  const stalls = useApi<{ stalls: OwnerStall[] }>(isOwner ? '/owner/stalls' : null);
   if (!ready)
     return (
       <div className="container-page py-16">
@@ -1519,7 +1708,7 @@ export default function OwnerApp() {
       </div>
     );
   if (!user) return <Navigate to="/signin?next=%2Fowner" replace />;
-  if (user.role !== 'owner')
+  if (!isOwner)
     return (
       <div className="container-page py-20 text-center">
         <h1 className="text-4xl" tabIndex={-1} data-page-heading>
@@ -1534,40 +1723,59 @@ export default function OwnerApp() {
       </div>
     );
 
+  // A stall's editor belongs to "My stalls" once the stall is live, and to "Applications" before that.
+  const editing = matchPath('/owner/stalls/:stallId', pathname);
+  let current: string | null = null;
+  if (editing) {
+    const id = editing.params.stallId;
+    const status = id === 'new' ? 'draft' : stalls.data?.stalls.find((s) => String(s.stall_id) === id)?.status;
+    if (status) current = LIVE.includes(status) ? '/owner/stalls' : '/owner/applications';
+  }
+  const needsChanges = (stalls.data?.stalls ?? []).filter((s) => s.status === 'rejected').length;
+  const tabs: TabNavItem[] = OWNER_NAV.map(([path, label]) => ({
+    to: path ? `/owner/${path}` : '/owner',
+    label,
+    end: path === '',
+    badge: path === 'applications' ? needsChanges || null : null,
+    badgeLabel: path === 'applications' && needsChanges ? `${needsChanges} need${needsChanges === 1 ? 's' : ''} changes` : undefined,
+  }));
+
   return (
     <div className="container-page grid gap-8 py-8 lg:grid-cols-[210px_1fr]">
-      <nav aria-label="Stall Owner area" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
-        <p className="mb-2 text-xs font-bold tracking-[0.14em] text-muted uppercase">Stall Owner</p>
-        <ul className="flex gap-1 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible">
-          {OWNER_NAV.map(([path, label]) => (
-            <li key={path}>
-              <NavLink
-                end={path === ''}
-                to={`/owner${path ? `/${path}` : ''}`}
-                className={({ isActive }) =>
-                  `flex min-h-10 items-center rounded-lg px-3 text-[0.95rem] font-semibold whitespace-nowrap ${
-                    isActive ? 'bg-accent text-on-accent' : 'text-muted hover:bg-raised hover:text-fg'
-                  }`
-                }
-              >
-                {label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <TabNav id="owner-nav" label="Stall Owner area" title="Stall Owner" items={tabs} current={current} />
       <div className="min-w-0">
         <Routes>
           <Route index element={<Overview />} />
           <Route path="stalls" element={<StallList mode="stalls" />} />
           <Route path="applications" element={<StallList mode="applications" />} />
           <Route path="stalls/new" element={<StallEditor key="new" />} />
-          <Route path="stalls/:stallId" element={<StallEditor />} />
+          <Route
+            path="stalls/:stallId"
+            element={
+              <ByParam name="stallId">
+                <StallEditor />
+              </ByParam>
+            }
+          />
           <Route path="menu" element={<MenuManager />} />
           <Route path="menu/new" element={<ItemEditor key="new" />} />
-          <Route path="menu/:itemId" element={<ItemEditor />} />
+          <Route
+            path="menu/:itemId"
+            element={
+              <ByParam name="itemId">
+                <ItemEditor />
+              </ByParam>
+            }
+          />
           <Route path="photos" element={<PhotosHome />} />
-          <Route path="photos/:itemId" element={<PhotoManager />} />
+          <Route
+            path="photos/:itemId"
+            element={
+              <ByParam name="itemId">
+                <PhotoManager />
+              </ByParam>
+            }
+          />
           <Route path="*" element={<Navigate to="/owner" replace />} />
         </Routes>
       </div>

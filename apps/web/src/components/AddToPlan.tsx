@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Link } from './AppLink';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Check, Minus, Plus, X } from 'lucide-react';
 import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { takePendingAction, useCart } from '../lib/cart';
 import { formatNT } from '../lib/format';
-import { flyToCart } from '../lib/motion';
+import { cardPicture, flyToCart } from '../lib/motion';
 import { useRequireAuth } from './AuthPrompt';
 import { useToast } from './Toast';
 
@@ -160,7 +160,10 @@ export function AddToPlanButton({
       flyToCart(buttonRef.current); // only after the server accepted it
       setJustAdded(true);
       window.setTimeout(() => setJustAdded(false), 1600);
-      toast(`Added ${itemName}. ${formatNT(next.remaining)} left of your ${formatNT(next.cart?.budget_ntd)} budget.`);
+      const picture = cardPicture(buttonRef.current);
+      toast(`Added ${itemName}. ${formatNT(next.remaining)} left of your ${formatNT(next.cart?.budget_ntd)} budget.`, 'success', {
+        image: picture ? picture.currentSrc || picture.src : null,
+      });
     } catch (err) {
       const e = err as ApiError;
       if (e.code === 'no_budget') setAskBudget(true);
@@ -226,7 +229,7 @@ export function AddToPlanButton({
       <button
         type="button"
         ref={buttonRef}
-        className={`btn ${small ? 'btn-sm' : ''} ${justAdded ? 'btn-secondary' : toggle ? 'btn-ink' : 'btn-primary'}`}
+        className={`btn ${small ? 'btn-sm' : ''} ${justAdded ? 'btn-secondary btn-added anim-ring' : toggle ? 'btn-ink' : 'btn-primary'}`}
         onClick={start}
         disabled={busy}
         aria-label={`Add ${itemName} to your snack plan`}

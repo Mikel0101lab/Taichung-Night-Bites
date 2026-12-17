@@ -259,21 +259,23 @@ test.describe('Price Comparison contract', () => {
     expect(hits.length).toBe(hidden);
   });
 
+  // Update 3: the finder applies by itself (typed amounts on Enter or leaving the box, the market
+  // at once), so there is no "Show dishes" button; the market is a row of radio buttons.
   test('the budget finder starts at NT$40–70 and writes its choices to the address', async ({ page }) => {
     const m = markets[1];
     await page.goto('/compare');
     await expect(page.locator('#bmin')).toHaveValue('40');
     await expect(page.locator('#bmax')).toHaveValue('70');
 
+    const length = await page.evaluate(() => history.length);
     await page.locator('#bmin').fill('40');
     await page.locator('#bmax').fill('80');
-    await page.locator('#bmarket').selectOption(String(m.market_id));
-    const length = await page.evaluate(() => history.length);
-    await page.getByRole('button', { name: 'Show dishes' }).click();
+    await page.locator('#budget').getByRole('radio', { name: m.name }).check();
     await expect(page).toHaveURL(/bmin=40/);
     await expect(page).toHaveURL(/bmax=80/);
     await expect(page).toHaveURL(new RegExp(`bmarket=${m.market_id}`));
     expect(await page.evaluate(() => history.length)).toBe(length);
+    await expect(page.locator('#budget').getByRole('radio', { name: m.name })).toBeChecked();
 
     const data = await api<{ dishes: { dish_name: string }[] }>(page, `/compare/budget?min=40&max=80&market=${m.market_id}`);
     expect(data.dishes.length).toBeGreaterThan(0);

@@ -14,7 +14,7 @@ export const ILLUSTRATION_KEYS = [
   'shrimp-rolls', 'chicken-cutlet', 'sausage-sticky-rice', 'grilled-corn', 'brown-sugar-milk',
   'pickled-cabbage', 'beef-cubes', 'braised-pork-noodles', 'winter-melon-tea', 'papaya-milk', 'lemon-aiyu',
   'beef-noodle-soup', 'night-market-steak', 'spicy-hot-pot', 'mango-shaved-ice', 'pan-fried-buns',
-  'xiaolongbao', 'grilled-sausage', 'fried-squid', 'passion-fruit-tea',
+  'xiaolongbao', 'grilled-sausage', 'fried-squid', 'passion-fruit-tea', 'red-fried-rice',
 ] as const;
 
 const KEYS = new Set<string>(ILLUSTRATION_KEYS);

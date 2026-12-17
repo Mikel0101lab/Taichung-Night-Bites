@@ -97,6 +97,10 @@
     --dur-sheet-out: 180ms;
     --dur-reveal: 320ms;
     --dur-entrance: 560ms;
+    /* Update 3: page transitions and one-by-one card entrances. */
+    --dur-page: 240ms;
+    --dur-page-out: 140ms;
+    --dur-stagger: 40ms;
     color-scheme: light;
   }
 
@@ -610,22 +614,37 @@ html.theme-transition *::after {
     height: 100%;
     object-fit: contain;
   }
+  /* A dish without its own poster: its category emblem served on a plate, a finished picture (never an empty frame). */
   .poster-plate img.dish-art-fallback {
-    width: 56%;
-    height: 56%;
-    opacity: 0.85;
+    position: relative;
+    width: 58%;
+    height: 58%;
   }
-  .poster-plate:has(.dish-art-fallback) {
-    outline: 2px dashed color-mix(in srgb, var(--tnb-border-strong) 55%, transparent);
-    outline-offset: -10px;
+  .poster-plate:has(.dish-art-fallback)::before {
+    content: '';
+    position: absolute;
+    width: 74%;
+    aspect-ratio: 1;
+    border-radius: 999px;
+    background: radial-gradient(circle, var(--tnb-surface) 0 62%, color-mix(in srgb, var(--tnb-surface) 82%, var(--tnb-border-strong)) 63% 100%);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--tnb-border-strong) 45%, transparent),
+      0 6px 14px -8px rgb(0 0 0 / 0.35);
   }
+  /* "Top at Fengjia and Yizhong" wraps onto a second line instead of being cut off. */
   .poster-badge {
     position: absolute;
     left: 8px;
     top: 8px;
     max-width: calc(100% - 16px);
-    overflow: hidden;
-    text-overflow: ellipsis;
+    align-items: flex-start;
+    white-space: normal;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  .poster-badge svg {
+    margin-top: 0.12em;
+    flex: none;
   }
   .poster-title {
     margin: 12px 4px 6px;
@@ -779,14 +798,40 @@ html.theme-transition *::after {
       rgb(31 25 22 / 0) calc(var(--shade) + 7rem)
     );
   }
-  a.market-card:hover,
-  .market-card:has(.market-select:hover) {
-    transform: translateY(-4px);
-    box-shadow: 0 26px 46px -24px rgb(43 34 28 / 0.6);
+  /* Update 3, market spotlight: on a mouse the card under the pointer grows a little (1.03),
+     lifts and casts a deeper shadow; its photo zooms inside the frame and the arrow slides.
+     Its neighbours dim (.spotlight). Touch screens get a press instead of a sticky hover. */
+  .market-card {
+    transition-duration: 380ms;
   }
-  a.market-card:hover .market-art,
-  .market-card:has(.market-select:hover) .market-art {
-    transform: scale(1.07);
+  @media (hover: hover) {
+    /* Food: anywhere over the slot counts, its Visiting guide button and open guide included. */
+    a.market-card:hover,
+    .market-slot:hover > .market-card {
+      transform: translateY(-6px) scale(1.03);
+      box-shadow: 0 34px 60px -26px rgb(43 34 28 / 0.72);
+    }
+    .market-slot:hover > .market-card[data-selected='true'] {
+      box-shadow:
+        0 0 0 3px var(--tnb-bg),
+        0 0 0 6px var(--tnb-accent),
+        0 34px 60px -26px rgb(43 34 28 / 0.72);
+    }
+    a.market-card:hover .market-art,
+    .market-slot:hover > .market-card .market-art {
+      transform: scale(1.08);
+    }
+    a.market-card:hover .market-arrow {
+      transform: translateX(5px);
+    }
+  }
+  a.market-card:active,
+  .market-card:has(.market-select:active) {
+    transform: scale(0.98);
+    transition-duration: var(--dur-press);
+  }
+  .market-arrow {
+    transition: transform 380ms var(--ease-out-soft);
   }
   .market-card .market-name {
     font-family: var(--font-display);
@@ -929,8 +974,10 @@ html.theme-transition *::after {
      and vignette are baked into the two photos (D11); one contact shadow. */
   .hero-band {
     position: relative;
+    z-index: 1; /* the search suggestions open over the next section */
     isolation: isolate;
-    overflow: hidden;
+    /* Sideways only: the search suggestions may hang below the band (the chicken is trimmed in .hero-art). */
+    overflow-x: clip;
     background: #1f1916;
     color: var(--color-on-night);
   }
@@ -1050,6 +1097,8 @@ html.theme-transition *::after {
       overflow: visible;
       -webkit-mask-image: none;
       mask-image: none;
+      /* The band only clips sideways now, so trim the chicken at the band's bottom edge here. */
+      clip-path: inset(-100vh -100vw 0 -100vw);
     }
     .hero-chicken {
       height: clamp(420px, 44vw, 640px);
@@ -1135,7 +1184,10 @@ html.theme-transition *::after {
   }
   /* From 1024px with a mouse (five columns): the card scales and the panel
      slides out beside it, after a 120ms intent delay on hover (none on focus).
-     It starts at the card's top and stays above the neighbour's name. */
+     Update 3: the panel sits exactly over the neighbour's square photo (from
+     the 10px gap to the neighbour's far edge, and 4px short of its name), so
+     no part of the neighbour peeks out beside or under it, and its content is
+     laid out to fit that box: nothing is ever cut mid-line (see the body). */
   @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
     .story-toggle,
     .story-inline {
@@ -1148,9 +1200,9 @@ html.theme-transition *::after {
       z-index: 3;
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      width: 272px;
-      max-height: calc(100cqw - 4px);
+      gap: 10px;
+      width: calc(100cqw + 10px);
+      height: calc(100cqw - 4px);
       overflow: hidden;
       padding: 14px 16px;
       border: 1px solid var(--tnb-border);
@@ -1159,16 +1211,20 @@ html.theme-transition *::after {
       box-shadow: var(--tnb-shadow-lift), var(--tnb-edge);
       visibility: hidden;
       opacity: 0;
-      translate: -6px 0;
+      translate: -12px 0;
+      scale: 0.97;
+      transform-origin: left center;
       transition:
         opacity var(--dur-feedback) var(--ease-out-soft),
         translate var(--dur-feedback) var(--ease-out-soft),
+        scale var(--dur-feedback) var(--ease-out-soft),
         visibility 0s linear var(--dur-feedback);
     }
     .story-item[data-flip] .story-panel {
       left: auto;
       right: calc(100% + 10px);
-      translate: 6px 0;
+      translate: 12px 0;
+      transform-origin: right center;
     }
     .story-item:is(:hover, :focus-within):not([data-dismissed]) {
       z-index: 2;
@@ -1177,6 +1233,7 @@ html.theme-transition *::after {
       visibility: visible;
       opacity: 1;
       translate: 0 0;
+      scale: 1;
       transition-delay: 120ms;
     }
     .story-item:focus-within:not([data-dismissed]) .story-panel {
@@ -1191,10 +1248,21 @@ html.theme-transition *::after {
       box-shadow: 0 26px 50px -22px rgb(43 34 28 / 0.42);
     }
   }
+  /* The story fills the space above the links. Its blocks flow in a column that
+     wraps: a block that does not fit moves to a second column, which is clipped,
+     so it disappears whole instead of being cut in half (the last block goes first). */
   .story-panel-body {
-    display: grid;
-    gap: 8px;
+    display: flex;
+    flex-flow: column wrap;
+    align-content: flex-start;
+    gap: 8px 48px;
+    flex: 1 1 0;
     min-height: 0;
+    overflow: hidden;
+  }
+  .story-panel-body > * {
+    flex: none;
+    width: 100%;
   }
   .story-name {
     font-family: var(--font-display);
@@ -1212,10 +1280,12 @@ html.theme-transition *::after {
     line-height: 1.45;
     color: var(--tnb-text-2);
   }
+  /* One row of 24px chips: a chip that does not fit wraps to a hidden second row, so none shows cut off. */
   .story-chips {
     display: flex;
-    flex-wrap: nowrap;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 8px 6px;
+    height: 24px;
     overflow: hidden;
   }
   .story-chips span {
@@ -1226,9 +1296,14 @@ html.theme-transition *::after {
     background: var(--tnb-raised);
     font-size: 0.76rem;
     font-weight: 600;
+    line-height: 18px;
     color: var(--tnb-text);
   }
   .story-where {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
     padding-top: 8px;
     border-top: 1px solid var(--tnb-border);
     font-size: 0.84rem;
@@ -1238,14 +1313,16 @@ html.theme-transition *::after {
   }
   .story-links {
     display: flex;
+    flex: none;
     flex-wrap: wrap;
-    gap: 2px 14px;
+    gap: 2px 16px;
   }
-  /* Narrow five-column cards (about 1024-1300px): the panel keeps the
-     description and the links so it ends above the neighbour's name. */
-  @container story (max-width: 239px) {
-    .story-chips,
-    .story-where {
+  /* Narrow five-column cards (about 1024-1180px): the dish name is printed on
+     the card right beside the panel, so the panel spends its room on the
+     description. On wider cards the chips and "Sold by" line show while they
+     fit; the wrapping body drops them whole when they do not. */
+  @container story (max-width: 199px) {
+    .story-name {
       display: none;
     }
   }
@@ -1361,9 +1438,12 @@ html.theme-transition *::after {
 }
 
 @layer components {
-  /* Route change: lightweight, never fully transparent. */
-  .anim-page {
-    animation: page-in var(--dur-control) var(--ease-out-soft);
+  /* Route change fallback: lightweight, never fully transparent. Browsers
+     with View Transitions animate the whole page instead (Update 3, end of file). */
+  @supports not (view-transition-name: none) {
+    .anim-page {
+      animation: page-in var(--dur-control) var(--ease-out-soft);
+    }
   }
   .anim-fade-up {
     animation: fade-up var(--dur-feedback) var(--ease-out-soft) backwards;
@@ -1433,6 +1513,36 @@ html.theme-transition *::after {
     letter-spacing: 0.01em;
     line-height: 1.5;
     pointer-events: none;
+  }
+  /* Small pictures (72 px and up) get a short "Ref. photo" tag; the full words stay for screen
+     readers. Stalls selling the same dish can show different reference photos (Update 3), so a
+     stall's picture is never left unmarked where it could pass as the stall's own. */
+  .ref-badge-abbr {
+    display: none;
+  }
+  .ref-badge-short {
+    left: 4px;
+    bottom: 4px;
+    padding: 0.05rem 0.4rem;
+    font-size: 0.6rem;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  /* Next to a cartoon sticker (bottom right) the tag sits in the top corner. */
+  .dish-thumb .ref-badge-short {
+    top: 4px;
+    bottom: auto;
+  }
+  .ref-badge-short .ref-badge-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ref-badge-short .ref-badge-abbr {
+    display: inline;
   }
   /* Scroll reveal: hidden state only after JS marks it; always shown by a timeout fallback. */
   .reveal-pending {
@@ -1521,11 +1631,24 @@ html.theme-transition *::after {
   }
   a.market-card:hover,
   .market-card:has(.market-select:hover),
+  .market-slot:hover > .market-card,
   a.market-card:hover .market-art,
   .market-card:has(.market-select:hover) .market-art,
+  .market-slot:hover > .market-card .market-art,
+  a.market-card:active,
+  .market-card:has(.market-select:active),
+  a.market-card:hover .market-arrow,
   .cat-option:active .cat-icon,
   .ing-pill:active {
     transform: none !important;
+  }
+  .cat-option[data-pop] .cat-icon,
+  .ing-pill[data-bounce],
+  .ing-pill[data-bounce] .ing-icon img {
+    animation: none !important;
+  }
+  .more-toggle-chevron {
+    transition: none !important;
   }
   /* Round 2: no float, no card scaling, no sliding panel; fades stay. */
   .hero-float {
@@ -1536,6 +1659,7 @@ html.theme-transition *::after {
   .story-toggle:active {
     transform: none !important;
     translate: none !important;
+    scale: none !important;
   }
   .story-inline {
     animation-name: fade-in !important;
@@ -1559,7 +1683,7 @@ html.theme-transition *::after {
     box-shadow: var(--tnb-shadow), var(--tnb-edge);
   }
 
-  /* Dish and Market boxes (components/compare/Dropdown.tsx). */
+  /* The shared dropdown (components/controls/Dropdown.tsx): Compare's Dish and Market boxes, and since Update 3 every custom picker. */
   .dd-label {
     display: block;
     margin: 0 2px 8px;
@@ -1768,10 +1892,16 @@ html.theme-transition *::after {
     border-radius: calc(var(--card-radius) - 8px);
     background: var(--tnb-plate);
   }
-  .cmp-summary-art img {
+  .cmp-summary-art > img {
     width: 86%;
     height: 86%;
     object-fit: contain;
+  }
+  /* The dish photo with its cartoon sticker, or the cartoon alone, filling the box. */
+  .cmp-summary-thumb {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
   }
   .cmp-summary h2 {
     font-size: clamp(1.55rem, 2.4vw, 2.1rem);
@@ -1896,6 +2026,14 @@ html.theme-transition *::after {
     height: 100%;
     padding: 8%;
     object-fit: contain;
+  }
+  .offer-stall {
+    width: 100%;
+    height: 100%;
+    transition: transform 420ms var(--ease-out-soft);
+  }
+  .offer-card:hover .offer-stall {
+    transform: scale(1.04);
   }
   .offer-tag,
   .offer-rate {
@@ -2141,9 +2279,28 @@ html.theme-transition *::after {
       aspect-ratio: auto;
     }
     .offer-tag,
-    .offer-rate,
-    .offer-photo .ref-badge {
+    .offer-rate {
       display: none;
+    }
+    /* A 72 px row thumbnail: the reference-photo badge shrinks to the short tag. */
+    .offer-photo .ref-badge {
+      left: 4px;
+      bottom: 4px;
+      padding: 0.05rem 0.4rem;
+      font-size: 0.6rem;
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+    .offer-photo .ref-badge-full {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .offer-photo .ref-badge-abbr {
+      display: inline;
     }
     .offer-body {
       padding: 0;
@@ -2203,5 +2360,3340 @@ html.theme-transition *::after {
 @media (prefers-reduced-motion: reduce) {
   .offer-card:hover .offer-photo img.photo-img {
     transform: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Update 3: page transitions (View Transitions, started by React Router
+   through components/AppLink.tsx). The whole page cross-fades with a short
+   slide: forward slides left, back slides right, a deeper page (a dish,
+   a stall, your account) rises from below. lib/pageTransition.ts sets
+   html[data-nav-dir]. The header and the Admin / Stall Owner side nav
+   keep fixed names, so they stay still while their underline and pills
+   animate live. Without support, .anim-page fades the new page in.
+   ------------------------------------------------------------------ */
+@keyframes vt-old {
+  to {
+    opacity: 0;
+    transform: translate3d(var(--vt-out-x, 0px), var(--vt-out-y, 0px), 0);
+  }
+}
+@keyframes vt-new {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--vt-in-x, 0px), var(--vt-in-y, 0px), 0);
+  }
+}
+
+@supports (view-transition-name: none) {
+  html[data-nav-dir='forward'] {
+    --vt-out-x: -12px;
+    --vt-in-x: 20px;
+  }
+  html[data-nav-dir='back'] {
+    --vt-out-x: 12px;
+    --vt-in-x: -20px;
+  }
+  html[data-nav-dir='deeper'] {
+    --vt-out-y: -6px;
+    --vt-in-y: 16px;
+  }
+
+  ::view-transition-old(root) {
+    animation: vt-old var(--dur-page-out) cubic-bezier(0.4, 0, 1, 1) both;
+  }
+  ::view-transition-new(root) {
+    animation: vt-new var(--dur-page) var(--ease-out-soft) both;
+  }
+
+  /* Fixed parts: shown live, never animated as a picture. */
+  .site-header {
+    view-transition-name: site-header;
+  }
+  [data-area-nav] {
+    view-transition-name: area-nav;
+  }
+  ::view-transition-group(site-header),
+  ::view-transition-group(area-nav),
+  ::view-transition-new(site-header),
+  ::view-transition-new(area-nav) {
+    animation: none;
+  }
+  ::view-transition-old(site-header),
+  ::view-transition-old(area-nav) {
+    display: none;
+  }
+  /* Entering or leaving an area: its side nav fades with the page. */
+  ::view-transition-old(area-nav):only-child {
+    display: block;
+    animation: vt-old var(--dur-page-out) cubic-bezier(0.4, 0, 1, 1) both;
+  }
+  ::view-transition-new(area-nav):only-child {
+    animation: vt-new var(--dur-page) var(--ease-out-soft) both;
+  }
+  /* The header's blur cannot be captured, so it is solid while a page changes. */
+  html:active-view-transition .site-header {
+    background-color: var(--tnb-bg);
+    backdrop-filter: none;
+  }
+
+  /* "Zoom into the dish": the poster of the card you opened flies into the
+     dish page's poster sticker (both carry this name, only one per page). */
+  ::view-transition-group(dish-poster) {
+    animation-duration: var(--dur-reveal);
+    animation-timing-function: var(--ease-out-soft);
+  }
+  ::view-transition-old(dish-poster),
+  ::view-transition-new(dish-poster) {
+    animation-duration: var(--dur-reveal);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Pages cross-fade without moving; the dish poster fades instead of flying. */
+  html[data-nav-dir] {
+    --vt-out-x: 0px;
+    --vt-out-y: 0px;
+    --vt-in-x: 0px;
+    --vt-in-y: 0px;
+  }
+  ::view-transition-group(dish-poster) {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Update 3: shared animated controls (components/controls/) and the
+   motion building blocks the pages use. Durations come from the --dur-*
+   tokens; only opacity and transform animate; every entrance is a CSS
+   animation that ends visible; reduced motion keeps fades only (bottom).
+   ------------------------------------------------------------------ */
+@keyframes dd-option-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes cascade-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.97);
+  }
+  62% {
+    opacity: 1;
+    transform: translateY(4px) scale(1.005);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes roll-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.55em);
+  }
+}
+@keyframes stamp-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.7) rotate(-14deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.9) rotate(-7deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-8deg);
+  }
+}
+@keyframes basket-catch {
+  0% {
+    transform: none;
+  }
+  22% {
+    transform: scale(1.28, 0.78);
+  }
+  44% {
+    transform: scale(0.88, 1.16) translateY(-3px);
+  }
+  62% {
+    transform: rotate(-10deg);
+  }
+  78% {
+    transform: rotate(7deg);
+  }
+  90% {
+    transform: rotate(-3deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes float-up {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.7);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -34px) scale(1);
+  }
+}
+@keyframes ring-pulse {
+  from {
+    box-shadow: 0 0 0 0 var(--tnb-accent-soft);
+  }
+  to {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@layer components {
+  /* Sheet: up from the bottom on phones, in from the right from 768px. */
+  .sheet-auto[data-state='open'] {
+    animation: sheet-in-bottom var(--dur-sheet) var(--ease-out-soft);
+  }
+  .sheet-auto[data-state='closed'] {
+    animation: sheet-out-bottom var(--dur-sheet-out) ease-in forwards;
+  }
+  @media (min-width: 768px) {
+    .sheet-auto[data-state='open'] {
+      animation-name: sheet-in-right;
+    }
+    .sheet-auto[data-state='closed'] {
+      animation-name: sheet-out-right;
+    }
+  }
+
+  /* Dropdown: options arrive one after another, the tick pops in. */
+  .dd-popup .dd-option {
+    animation: dd-option-in var(--dur-control) var(--ease-out-soft) backwards;
+    animation-delay: calc(min(var(--i, 0), 8) * 18ms);
+  }
+  .dd-tick {
+    animation: pop var(--dur-feedback) var(--ease-out-soft);
+  }
+  /* The one-line dropdown for forms and filters. */
+  .dd-compact .dd-trigger {
+    min-height: 48px;
+    gap: 10px;
+    padding: 5px 12px 5px 6px;
+  }
+  .dd-compact .dd-thumb {
+    width: 36px;
+    height: 36px;
+    border-radius: calc(var(--input-radius) - 8px);
+  }
+  .dd-compact .dd-main b {
+    font-family: var(--font-sans);
+    font-size: 0.98rem;
+  }
+  .dd-compact .dd-main small {
+    display: none;
+  }
+
+  /* SegmentedControl: a row of choices with a pill that slides to the one picked. */
+  .seg {
+    min-width: 0;
+  }
+  .seg-track {
+    display: inline-flex;
+    max-width: 100%;
+    gap: 2px;
+    padding: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border: 1px solid var(--tnb-border);
+    border-radius: 999px;
+    background: var(--tnb-raised);
+  }
+  .seg-option {
+    position: relative;
+    display: inline-flex;
+    min-height: 40px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 14px;
+    border-radius: 999px;
+    color: var(--tnb-text-2);
+    font-size: 0.92rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color var(--dur-hover) var(--ease-out-soft);
+  }
+  .seg-option:hover {
+    color: var(--tnb-text);
+  }
+  /* The real radio button, invisible but covering the whole option, so a tap or click
+     anywhere on it lands on the radio itself (and screen readers still find it). */
+  .seg-input {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border-radius: inherit;
+    opacity: 0;
+    cursor: inherit;
+    appearance: none;
+  }
+  .seg:disabled .seg-option {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+  .seg-option:has(input:checked) {
+    color: var(--tnb-on-accent);
+  }
+  .seg-option:has(input:focus-visible) {
+    outline: 3px solid var(--tnb-focus, var(--tnb-accent));
+    outline-offset: 2px;
+  }
+  .seg-option:active .seg-text {
+    transform: scale(0.96);
+  }
+  .seg-pill {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--tnb-accent);
+    box-shadow: 0 6px 14px -8px rgb(43 34 28 / 0.55);
+  }
+  .seg-text {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: transform var(--dur-press) var(--ease-out-soft);
+  }
+  .seg-count {
+    min-width: 1.5rem;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgb(0 0 0 / 0.08);
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  .seg-option:has(input:checked) .seg-count {
+    background: rgb(255 255 255 / 0.22);
+  }
+
+  /* AnimatedHeight: the box eases to its new height when its content changes. */
+  .animated-height {
+    transition: height var(--dur-reveal) var(--ease-out-soft);
+  }
+  .animated-height[data-animating] {
+    overflow: clip;
+  }
+  .swap-in {
+    animation: swap-in var(--dur-feedback) var(--ease-out-soft) backwards;
+  }
+
+  /* Disclosure: a button that opens a section below it; the chevron turns. */
+  .disclosure-button {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
+    border-radius: 12px;
+    font-weight: 600;
+    color: var(--tnb-accent);
+  }
+  .disclosure-button:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .disclosure-chevron {
+    transition: transform var(--dur-control) var(--ease-out-soft);
+  }
+  .disclosure-button[aria-expanded='true'] .disclosure-chevron {
+    transform: rotate(180deg);
+  }
+
+  /* AnimatedNumber: the real number is in the page at once; it only rolls in. */
+  .anim-number {
+    display: inline-flex;
+    overflow: hidden;
+    vertical-align: bottom;
+  }
+  .anim-number > span {
+    display: inline-block;
+    animation: roll-in var(--dur-feedback) var(--ease-out-soft) backwards;
+  }
+
+  /* Cards that fall in one by one (Food, Price Comparison, lists): set --i on each. */
+  .cascade > * {
+    animation: cascade-in 460ms var(--ease-out-soft) backwards;
+    animation-delay: calc(min(var(--i, 0), 12) * var(--dur-stagger));
+  }
+  /* The old results while new ones load: they dip and fade a little. */
+  .cascade-waiting {
+    opacity: 0.55;
+    transform: translateY(6px);
+    transition:
+      opacity var(--dur-feedback) var(--ease-out-soft),
+      transform var(--dur-feedback) var(--ease-out-soft);
+  }
+
+  /* Spotlight: hovering one card of the group dims the others a little. */
+  @media (hover: hover) {
+    .spotlight:has(> .spotlight-item:hover) > .spotlight-item:not(:hover) {
+      opacity: 0.78;
+      filter: saturate(0.85);
+    }
+  }
+  .spotlight > .spotlight-item {
+    transition:
+      opacity var(--dur-reveal) var(--ease-out-soft),
+      filter var(--dur-reveal) var(--ease-out-soft),
+      transform 420ms var(--ease-out-soft),
+      box-shadow 420ms var(--ease-out-soft);
+  }
+
+  .anim-stamp {
+    animation: stamp-in 420ms var(--ease-out-soft) backwards;
+  }
+  .anim-basket {
+    animation: basket-catch 620ms var(--ease-out-soft);
+  }
+  .plus-one {
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    z-index: 2;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--tnb-accent);
+    color: var(--tnb-on-accent);
+    font-size: 0.75rem;
+    font-weight: 800;
+    pointer-events: none;
+    animation: float-up 900ms var(--ease-out-soft) forwards;
+  }
+  .anim-ring {
+    animation: ring-pulse 700ms var(--ease-out-soft);
+  }
+  .anim-grow-x {
+    transform-origin: left center;
+    animation: grow-x 640ms var(--ease-out-soft) backwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dd-popup .dd-option,
+  .cascade > *,
+  .swap-in,
+  .anim-number > span,
+  .anim-stamp,
+  .sheet-auto[data-state='open'] {
+    animation-name: fade-in !important;
+  }
+  .sheet-auto[data-state='closed'] {
+    animation-name: fade-out !important;
+  }
+  .anim-basket,
+  .anim-ring,
+  .anim-grow-x,
+  .dd-tick {
+    animation: none !important;
+  }
+  .plus-one {
+    display: none !important;
+  }
+  .cascade-waiting,
+  .seg-option:active .seg-text {
+    transform: none !important;
+  }
+  .animated-height {
+    transition: none !important;
+  }
+}
+
+@keyframes lantern-glow {
+  0%,
+  100% {
+    opacity: 0.22;
+  }
+  50% {
+    opacity: 0.42;
+  }
+}
+
+@layer components {
+  /* TabNav (Stall Owner and Admin sections): a pill slides to the current tab. */
+  .tab-nav-list {
+    display: flex;
+    gap: 4px;
+    padding-bottom: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tab-nav-list::-webkit-scrollbar {
+    display: none;
+  }
+  .tab-nav-list[data-more-end] {
+    mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  }
+  .tab-nav-list[data-more-start] {
+    mask-image: linear-gradient(to right, transparent, #000 36px);
+  }
+  .tab-nav-list[data-more-start][data-more-end] {
+    mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  }
+  .tab-nav-link {
+    position: relative;
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    padding: 0 14px;
+    border-radius: 12px;
+    color: var(--tnb-text-2);
+    font-size: 0.95rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      color var(--dur-hover) var(--ease-out-soft),
+      background-color var(--dur-hover) var(--ease-out-soft);
+  }
+  .tab-nav-link:hover {
+    background: var(--tnb-raised);
+    color: var(--tnb-text);
+  }
+  .tab-nav-link[aria-current='page'] {
+    color: var(--tnb-on-accent);
+  }
+  .tab-nav-link:active .tab-nav-text {
+    transform: scale(0.97);
+  }
+  .tab-pill {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--tnb-accent);
+    box-shadow: 0 8px 18px -10px rgb(43 34 28 / 0.6);
+  }
+  .tab-nav-text {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: transform var(--dur-press) var(--ease-out-soft);
+  }
+  .tab-badge {
+    min-width: 1.4rem;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--tnb-accent-soft);
+    color: var(--tnb-accent);
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-align: center;
+  }
+  .tab-nav-link[aria-current='page'] .tab-badge {
+    background: rgb(255 255 255 / 0.22);
+    color: inherit;
+  }
+  @media (min-width: 1024px) {
+    .tab-nav-list {
+      flex-direction: column;
+      overflow: visible;
+      padding-bottom: 0;
+      mask-image: none !important;
+    }
+  }
+
+  /* Disclosure panel: grows open, folds shut (instant where height: auto cannot animate). */
+  .disclosure-panel {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    overflow-clip-margin: 6px;
+    transition-property: height, opacity, display;
+    transition-duration: var(--dur-reveal), var(--dur-feedback), var(--dur-reveal);
+    transition-timing-function: var(--ease-out-soft);
+    transition-behavior: allow-discrete;
+  }
+  .disclosure-panel[data-closed] {
+    display: none;
+    height: 0;
+    opacity: 0;
+  }
+  @starting-style {
+    .disclosure-panel:not([data-closed]) {
+      height: 0;
+      opacity: 0;
+    }
+  }
+
+  /* Toggle chips (ingredient pills and the like): the mark pops in when pressed. */
+  .ing-pill[aria-pressed='true'] .ing-icon svg {
+    animation: pop var(--dur-feedback) var(--ease-out-soft);
+  }
+  .ing-pill:focus-visible {
+    outline: 3px solid var(--tnb-focus);
+    outline-offset: 2px;
+  }
+  .chip-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--tnb-border-strong);
+  }
+  .chip-note {
+    margin-left: 2px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--tnb-raised);
+    color: var(--tnb-text-2);
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+  .chips-search {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 0 12px;
+    border: 1.5px solid var(--tnb-border-strong);
+    border-radius: var(--input-radius);
+    background: var(--tnb-raised);
+    color: var(--tnb-text-2);
+  }
+  .chips-search:focus-within {
+    border-color: var(--tnb-accent);
+    box-shadow: 0 0 0 4px var(--tnb-accent-soft);
+  }
+  .chips-search input {
+    min-width: 0;
+    flex: 1;
+    background: transparent;
+    color: var(--tnb-text);
+    outline: none;
+  }
+
+  /* DishThumb: the photo with the dish's cartoon as a round sticker, or the cartoon alone. */
+  .dish-thumb {
+    position: relative;
+    display: block;
+    border-radius: 16px;
+  }
+  .dish-thumb-photo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: inherit;
+    background: var(--tnb-plate);
+  }
+  .dish-thumb-poster {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: var(--tnb-plate);
+  }
+  .dish-thumb-poster img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .dish-thumb-poster img.dish-art-fallback {
+    width: 64%;
+    height: 64%;
+  }
+  .dish-sticker {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    display: grid;
+    width: clamp(30px, 34%, 92px);
+    aspect-ratio: 1;
+    place-items: center;
+    overflow: hidden;
+    border: 2.5px solid var(--tnb-surface);
+    border-radius: 999px;
+    background: var(--tnb-plate);
+    box-shadow: 0 8px 16px -8px rgb(43 34 28 / 0.55);
+    transform: rotate(-7deg);
+  }
+  .dish-sticker img {
+    width: 112%;
+    max-width: none;
+    height: 112%;
+    object-fit: contain;
+  }
+  .dish-sticker img.dish-art-fallback {
+    width: 66%;
+    height: 66%;
+  }
+
+  /* StallSign: the stall's picture when it has no photo of its own. */
+  .stall-sign {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .stall-sign .ss-sky {
+    fill: #2a2238;
+  }
+  .stall-sign .ss-string {
+    fill: none;
+    stroke: #75658a;
+    stroke-width: 1.2;
+  }
+  .stall-sign .ss-glow {
+    fill: #ffcf6b;
+    opacity: 0.3;
+    animation: lantern-glow 3.2s ease-in-out infinite;
+    animation-delay: calc(var(--n, 0) * -0.8s);
+  }
+  .stall-sign .ss-lantern {
+    fill: #ffb547;
+  }
+  .stall-sign .ss-a {
+    fill: var(--sign-a);
+  }
+  .stall-sign .ss-b {
+    fill: var(--sign-b);
+  }
+  .stall-sign .ss-roof {
+    filter: brightness(0.82);
+  }
+  .stall-sign .ss-wood {
+    fill: #8a5a3b;
+  }
+  .stall-sign .ss-wood-dark {
+    fill: #66422b;
+  }
+  .stall-sign .ss-rope {
+    stroke: #d9c3a3;
+    stroke-width: 1.4;
+  }
+  .stall-sign .ss-board {
+    fill: var(--sign-b);
+    stroke: var(--sign-a);
+    stroke-width: 2.5;
+  }
+  .stall-sign .ss-text {
+    fill: var(--sign-a);
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-anchor: middle;
+  }
+
+  /* Combobox: search with suggestions under the field. */
+  .combo {
+    position: relative;
+  }
+  .combo-popup {
+    min-width: min(100%, 300px);
+  }
+  .combo-heading {
+    padding: 6px 10px 4px;
+    color: var(--tnb-text-2);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .combo-sub {
+    display: block;
+    margin-top: 1px;
+    color: var(--tnb-text-2);
+    font-size: 0.8rem;
+    font-weight: 500;
+  }
+  .combo-footer {
+    margin-top: 4px;
+    border-top: 1px solid var(--tnb-border);
+    color: var(--tnb-accent);
+    font-weight: 700;
+  }
+  .combo-arrow {
+    flex: none;
+    transition: transform var(--dur-control) var(--ease-out-soft);
+  }
+  .combo-footer[data-active] .combo-arrow {
+    transform: translateX(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disclosure-panel {
+    transition: none !important;
+  }
+  .ing-pill[aria-pressed='true'] .ing-icon svg,
+  .stall-sign .ss-glow {
+    animation: none !important;
+  }
+  .tab-nav-link:active .tab-nav-text,
+  .combo-footer[data-active] .combo-arrow {
+    transform: none !important;
+  }
+}
+
+@keyframes row-glow {
+  from {
+    background-color: var(--tnb-accent-soft);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+@keyframes flip-in {
+  from {
+    opacity: 0;
+    transform: perspective(700px) rotateX(-75deg);
+  }
+  60% {
+    opacity: 1;
+    transform: perspective(700px) rotateX(8deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@layer components {
+  /* Stall Owner and Admin areas (components/panel.tsx). */
+  .stagger > * {
+    animation: swap-in var(--dur-reveal) var(--ease-out-soft) backwards;
+    animation-delay: calc(min(var(--i, 0), 14) * 30ms);
+  }
+  .rows-in > tr {
+    animation: swap-in var(--dur-feedback) var(--ease-out-soft) backwards;
+    animation-delay: calc(min(var(--i, 0), 12) * 22ms);
+  }
+  .row-new > td,
+  li.row-new {
+    animation: row-glow 1.6s var(--ease-out-soft);
+  }
+  tr.row-leaving,
+  li.row-leaving {
+    opacity: 0;
+    transition: opacity 260ms ease-in;
+  }
+  tr.row-leaving > td {
+    background-color: var(--tnb-danger-soft);
+  }
+  .btn-danger-quiet {
+    color: var(--tnb-danger);
+  }
+  .btn-danger-quiet:hover:not(:disabled) {
+    border-color: var(--tnb-danger);
+    background: var(--tnb-danger-soft);
+  }
+  .anim-flip {
+    transform-origin: top center;
+    animation: flip-in 560ms var(--ease-out-soft) backwards;
+  }
+  .admin-thumb {
+    display: grid;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--tnb-plate);
+  }
+  .admin-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .admin-thumb img.dish-art-fallback {
+    width: 72%;
+    height: 72%;
+  }
+  .ing-icon-sm {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    flex: none;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--tnb-plate);
+  }
+  .poster-preview {
+    display: grid;
+    width: 112px;
+    height: 112px;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 18px;
+    background: var(--tnb-plate);
+    box-shadow: var(--tnb-edge);
+  }
+  .poster-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .poster-preview img.dish-art-fallback {
+    width: 64%;
+    height: 64%;
+  }
+  .seller-card {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--tnb-border);
+    border-radius: 12px;
+    background: var(--tnb-surface);
+  }
+  /* A paper price tag (stall cards, menu boards). */
+  .price-tag {
+    position: relative;
+    flex: none;
+    padding: 3px 10px 3px 14px;
+    border-radius: 4px 8px 8px 4px;
+    background: var(--tnb-warning-soft, #fff3d6);
+    color: var(--tnb-text);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    clip-path: polygon(8px 0, 100% 0, 100% 100%, 8px 100%, 0 50%);
+  }
+  /* A switch built on a native checkbox (keyboard and screen readers as usual). */
+  .switch-row {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+  }
+  .switch {
+    position: relative;
+    width: 46px;
+    height: 28px;
+    flex: none;
+    appearance: none;
+    border-radius: 999px;
+    background: var(--tnb-border-strong);
+    cursor: pointer;
+    transition: background-color var(--dur-control) var(--ease-out-soft);
+  }
+  .switch::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: 0 2px 5px rgb(0 0 0 / 0.25);
+    transition: transform var(--dur-control) var(--ease-out-soft);
+  }
+  .switch:checked {
+    background: var(--tnb-accent);
+  }
+  .switch:checked::after {
+    transform: translateX(18px);
+  }
+  .switch:focus-visible {
+    outline: 3px solid var(--tnb-focus);
+    outline-offset: 2px;
+  }
+  /* A dropdown inside a form lines up with the other fields. */
+  .dd-compact .dd-label {
+    margin: 0 0 0.35rem;
+    color: var(--tnb-text);
+    font-size: 0.92rem;
+  }
+  /* An icon in place of a picture (sort orders). */
+  .dd-icon {
+    display: grid;
+    place-items: center;
+    color: var(--tnb-accent);
+  }
+  .dd-option-icon {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    place-items: center;
+    border-radius: calc(var(--card-radius) - 12px);
+    background: var(--tnb-plate);
+    color: var(--tnb-accent);
+  }
+
+  /* Snack plan, "All bites within your budget" (Update 3): one filter bar with
+     the shared animated pickers; the search box matches their height. */
+  /* One column on phones, two beside "Your budget", four when the list is wide, so a
+     picker never squeezes its choice down to "All mark…". */
+  .fits {
+    container: fits / inline-size;
+  }
+  .fits-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 16px;
+    padding: 14px 16px 16px;
+    border: 1px solid var(--tnb-border);
+    border-radius: var(--card-radius);
+    background: var(--tnb-surface);
+    box-shadow: var(--tnb-shadow), var(--tnb-edge);
+  }
+  @container fits (min-width: 480px) {
+    .fits-filters {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @container fits (min-width: 960px) {
+    .fits-filters {
+      grid-template-columns: 1.3fr repeat(3, minmax(0, 1fr));
+    }
+  }
+  .fits-label {
+    display: block;
+    margin: 0 0 0.35rem;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--tnb-text);
+  }
+  .fits-search-input {
+    min-height: 48px;
+    padding-left: 2.5rem;
+    border: 1.5px solid var(--tnb-border-strong);
+    background: var(--tnb-raised);
+  }
+  .fits-search-input:hover {
+    border-color: var(--tnb-text);
+  }
+  .fits-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    min-height: 32px;
+    margin-top: 12px;
+  }
+  .fits-reset {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--tnb-accent);
+    cursor: pointer;
+    animation: pop var(--dur-feedback) var(--ease-out-soft);
+    transition: background-color var(--dur-hover) var(--ease-out-soft);
+  }
+  .fits-reset:hover {
+    background: var(--tnb-accent-soft);
+  }
+  .fits-reset:focus-visible {
+    outline: 3px solid var(--tnb-focus);
+    outline-offset: 2px;
+  }
+  .fits-empty {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    margin-top: 8px;
+    padding: 18px 20px;
+    border: 1px dashed var(--tnb-border-strong);
+    border-radius: var(--card-radius);
+    background: var(--tnb-raised);
+    animation: fade-up var(--dur-feedback) var(--ease-out-soft);
+  }
+  .fits-empty img {
+    width: 64px;
+    height: 64px;
+    flex: none;
+    border-radius: 16px;
+    background: var(--tnb-plate);
+    object-fit: contain;
+  }
+
+  /* Food toolbar, "Sort by" (Update 3 follow-up): the label sits beside a pill that
+     matches the search and price fields; the list opens from the pill's right edge
+     and is as wide as its longest choice. */
+  .explore-sort {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .explore-sort .dd-label {
+    flex: none;
+    margin: 0;
+    padding-left: 8px;
+    color: var(--tnb-text-2);
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .explore-sort .dd-control {
+    flex: 1;
+    min-width: 0;
+  }
+  .explore-sort .dd-trigger {
+    min-height: 44px;
+    gap: 9px;
+    padding: 4px 14px 4px 5px;
+    border: 1px solid var(--input-border);
+    border-radius: 999px;
+    background: var(--tnb-surface);
+  }
+  .explore-sort .dd-trigger[aria-expanded='true'] {
+    border-color: var(--tnb-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--tnb-accent) 25%, transparent);
+  }
+  .explore-sort .dd-thumb {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+  }
+  .explore-sort .dd-icon {
+    background: var(--tnb-accent-soft);
+  }
+  .explore-sort .dd-main b {
+    font-size: 0.95rem;
+  }
+  .explore-sort .dd-chev {
+    width: 20px;
+    height: 20px;
+  }
+  .explore-sort .dd-popup {
+    left: auto;
+    right: 0;
+    width: max-content;
+    min-width: 100%;
+    max-width: calc(100vw - 32px);
+  }
+
+  /* A dropdown list drawn over the page (Dropdown `floating`), for boxes inside a
+     scrolling table; the script sets top, left and the box's width. Above the page,
+     below the sticky header, dialogs and toasts. */
+  .dd-floating {
+    position: fixed;
+    right: auto;
+    z-index: 35;
+    width: max-content;
+    max-width: calc(100vw - 16px);
+  }
+  /* A second line under an option, e.g. what a role can do. */
+  .dd-option-hint {
+    display: block;
+    margin-top: 1px;
+    font-size: 0.82rem;
+    line-height: 1.3;
+  }
+  /* Saving: a ring turns around the picture and the box can't be opened until it's done. */
+  .dd-trigger[data-busy] {
+    cursor: progress;
+  }
+  .dd-trigger[data-busy] .dd-thumb {
+    position: relative;
+  }
+  .dd-trigger[data-busy] .dd-thumb::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border: 2px solid transparent;
+    border-top-color: var(--tnb-accent);
+    border-right-color: var(--tnb-accent);
+    border-radius: 999px;
+    animation: dd-spin 0.75s linear infinite;
+  }
+  .dd-trigger[data-busy] .dd-main {
+    opacity: 0.65;
+  }
+
+  /* Admin › Users, the role box (Update 3 follow-up): a pill with the role's own icon
+     and tint, as wide as the longest role so the column lines up; the icon pops when
+     the role changes. Its list floats over the page and says what each role can do. */
+  .role-pick .dd-trigger {
+    width: max-content;
+    min-width: 100%;
+    min-height: 40px;
+    gap: 8px;
+    padding: 3px 12px 3px 3px;
+    border: 1px solid var(--input-border);
+    border-radius: 999px;
+    background: var(--tnb-surface);
+  }
+  .role-pick .dd-trigger:hover:not(:disabled):not([data-busy]) {
+    border-color: var(--tnb-text);
+    background: var(--tnb-raised);
+  }
+  .role-pick .dd-trigger[aria-expanded='true'] {
+    border-color: var(--tnb-accent);
+    background: var(--tnb-surface);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--tnb-accent) 25%, transparent);
+  }
+  .role-pick .dd-thumb {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    animation: pop var(--dur-feedback) var(--ease-out-soft);
+  }
+  .role-pick .dd-main b {
+    overflow: visible;
+    font-size: 0.93rem;
+  }
+  .role-pick .dd-chev {
+    width: 18px;
+    height: 18px;
+  }
+  .role-pick-list .dd-option {
+    gap: 11px;
+    min-height: 54px;
+    padding: 6px 12px 6px 6px;
+  }
+  .role-pick-list .dd-option-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+  }
+  .role-ico {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: center;
+    border-radius: inherit;
+  }
+  .role-ico-user {
+    background: var(--tnb-plate);
+    color: var(--tnb-text-2);
+  }
+  .role-ico-owner {
+    background: var(--tnb-warning-soft);
+    color: var(--tnb-warning);
+  }
+  .role-ico-admin {
+    background: var(--tnb-accent-soft);
+    color: var(--tnb-accent);
+  }
+}
+
+@keyframes dd-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* No turning or popping: the saving ring fades in and out instead. */
+  .role-pick .dd-thumb {
+    animation: none;
+  }
+  .dd-trigger[data-busy] .dd-thumb::after {
+    animation: fade-in 0.9s ease-in-out infinite alternate;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stagger > *,
+  .rows-in > tr,
+  .anim-flip {
+    animation-name: fade-in !important;
+  }
+  .switch,
+  .switch::after {
+    transition: none !important;
+  }
+}
+
+@keyframes drop-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@layer components {
+  /* Stall Owner: photo drop zone. */
+  .drop-zone {
+    position: relative;
+    display: flex;
+    aspect-ratio: 16 / 9;
+    max-height: 260px;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 2px dashed var(--tnb-border-strong);
+    border-radius: 14px;
+    background: var(--tnb-raised);
+    color: var(--tnb-text-2);
+    cursor: pointer;
+    transition:
+      border-color var(--dur-control) var(--ease-out-soft),
+      background-color var(--dur-control) var(--ease-out-soft),
+      color var(--dur-control) var(--ease-out-soft),
+      transform var(--dur-control) var(--ease-out-soft);
+  }
+  @media (min-width: 768px) {
+    .drop-zone {
+      aspect-ratio: 4 / 3;
+      max-height: none;
+    }
+  }
+  .drop-zone:hover:not(:disabled) {
+    border-color: var(--tnb-accent);
+    color: var(--tnb-accent);
+  }
+  .drop-zone:focus-visible {
+    outline: 3px solid var(--tnb-focus);
+    outline-offset: 2px;
+  }
+  .drop-zone[data-dragging] {
+    border-style: solid;
+    border-color: var(--tnb-accent);
+    background: var(--tnb-accent-soft);
+    color: var(--tnb-accent);
+    transform: scale(1.02);
+  }
+  .drop-zone[data-dragging] .drop-icon {
+    animation: drop-bob 0.9s ease-in-out infinite;
+  }
+  .drop-zone:disabled {
+    cursor: progress;
+  }
+  .drop-progress {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 5px;
+    background: var(--tnb-accent);
+    transform-origin: left center;
+    transition: transform 200ms linear;
+  }
+  .photo-fresh {
+    animation: ring-pulse 1.1s var(--ease-out-soft) 2;
+  }
+
+  /* Stall Owner: choosing a catalog dish. */
+  .catalog-list {
+    max-height: 18rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--tnb-border);
+    border-radius: 14px;
+    background: var(--tnb-surface);
+  }
+  .catalog-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: background-color var(--dur-control) var(--ease-out-soft);
+  }
+  .catalog-option + .catalog-option {
+    border-top: 1px solid var(--tnb-border);
+  }
+  .catalog-option:hover {
+    background: var(--tnb-raised);
+  }
+  .catalog-option[data-selected] {
+    background: var(--tnb-accent-soft);
+    box-shadow: inset 3px 0 0 var(--tnb-accent);
+  }
+  .catalog-option:has(input:focus-visible) {
+    outline: 3px solid var(--tnb-focus);
+    outline-offset: -3px;
+  }
+  .catalog-tick {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    flex: none;
+    place-items: center;
+    border: 2px solid var(--tnb-border-strong);
+    border-radius: 999px;
+    color: transparent;
+    transition:
+      background-color var(--dur-control) var(--ease-out-soft),
+      border-color var(--dur-control) var(--ease-out-soft);
+  }
+  .catalog-option[data-selected] .catalog-tick {
+    border-color: var(--tnb-accent);
+    background: var(--tnb-accent);
+    color: var(--tnb-on-accent);
+    animation: pop var(--dur-feedback) var(--ease-out-soft);
+  }
+  .chosen-dish {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--tnb-accent);
+    border-radius: 16px;
+    background: var(--tnb-accent-soft);
+    animation: swap-in var(--dur-reveal) var(--ease-out-soft) backwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drop-zone,
+  .drop-progress,
+  .catalog-option,
+  .catalog-tick {
+    transition: none !important;
+  }
+  .drop-zone[data-dragging] {
+    transform: none;
+  }
+  .drop-zone[data-dragging] .drop-icon,
+  .catalog-option[data-selected] .catalog-tick,
+  .photo-fresh {
+    animation: none !important;
+  }
+  .chosen-dish {
+    animation-name: fade-in !important;
+  }
+}
+
+@layer components {
+  /* Admin tables scroll sideways on narrow screens; the actions column stays in view. */
+  :where(.admin-table) th:last-child,
+  :where(.admin-table) td:last-child {
+    position: sticky;
+    right: 0;
+    background-color: var(--tnb-surface);
+    box-shadow: inset 1px 0 0 var(--tnb-border);
+  }
+  :where(.admin-table) thead th:last-child {
+    /* Matches the header row's bg-raised/60. */
+    background-color: color-mix(in srgb, var(--tnb-raised) 60%, var(--tnb-surface));
+  }
+}
+
+@layer components {
+  /* A sliding switch too wide for its space scrolls sideways; its edges fade to show there is more. */
+  .seg-track[data-more-end] {
+    mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  }
+  .seg-track[data-more-start] {
+    mask-image: linear-gradient(to right, transparent, #000 36px);
+  }
+  .seg-track[data-more-start][data-more-end] {
+    mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  }
+}
+
+@layer components {
+  /* StallBanner: the wide stall front. Every height is a share of the banner's own height (cqh). */
+  .stall-banner {
+    position: relative;
+    overflow: hidden;
+    container-type: size;
+    background: radial-gradient(120% 90% at 50% 0%, #3a2f4d, #231c30);
+  }
+  .stall-banner > * {
+    position: absolute;
+  }
+  .stall-banner .sb-string {
+    top: 3cqh;
+    left: 0;
+    width: 100%;
+    height: 16cqh;
+    overflow: visible;
+  }
+  .stall-banner .sb-string path {
+    fill: none;
+    stroke: #75658a;
+    stroke-width: 1.2px;
+    vector-effect: non-scaling-stroke;
+  }
+  .stall-banner .sb-lantern {
+    top: calc(3cqh + var(--sag) * 16cqh);
+    width: 6.5cqh;
+    height: 9.5cqh;
+    transform: translate(-50%, -8%);
+    border-radius: 42%;
+    background: #ffb547;
+    box-shadow: inset 0 -1.2cqh 0 rgb(0 0 0 / 0.12);
+  }
+  .stall-banner .sb-lantern::before {
+    content: '';
+    position: absolute;
+    inset: -60%;
+    border-radius: 999px;
+    background: radial-gradient(circle, rgb(255 207 107 / 0.55), transparent 65%);
+    animation: lantern-glow 3.2s ease-in-out infinite;
+    animation-delay: calc(var(--n, 0) * -0.8s);
+  }
+  .stall-banner .sb-roof {
+    top: 25cqh;
+    right: 1.5%;
+    left: 1.5%;
+    height: 5cqh;
+    border-radius: 1cqh;
+    background: color-mix(in srgb, var(--sign-a) 80%, black);
+  }
+  .stall-banner .sb-awning,
+  .stall-banner .sb-scallops {
+    right: 2.5%;
+    left: 2.5%;
+  }
+  .stall-banner .sb-awning {
+    top: 29.5cqh;
+    height: 15cqh;
+    background: repeating-linear-gradient(90deg, var(--sign-a) 0 15cqh, var(--sign-b) 15cqh 30cqh);
+  }
+  .stall-banner .sb-scallops {
+    top: 44.5cqh;
+    height: 7.5cqh;
+    background:
+      radial-gradient(circle at 7.5cqh 0, var(--sign-a) 7.3cqh, transparent 7.5cqh) 0 0 / 30cqh 100% repeat-x,
+      radial-gradient(circle at 22.5cqh 0, var(--sign-b) 7.3cqh, transparent 7.5cqh) 0 0 / 30cqh 100% repeat-x;
+  }
+  .stall-banner .sb-post {
+    top: 50cqh;
+    bottom: 12cqh;
+    width: 3.6cqh;
+    background: #66422b;
+  }
+  .stall-banner .sb-post-start {
+    left: 6%;
+  }
+  .stall-banner .sb-post-end {
+    right: 6%;
+  }
+  .stall-banner .sb-counter {
+    right: 1.5%;
+    bottom: 0;
+    left: 1.5%;
+    height: 14cqh;
+    border-top: 3cqh solid #66422b;
+    border-radius: 0.8cqh 0.8cqh 0 0;
+    background: #8a5a3b;
+  }
+  .stall-banner .sb-board {
+    top: 59cqh;
+    left: 50%;
+    display: grid;
+    min-width: 34cqh;
+    height: 21cqh;
+    place-items: center;
+    padding: 0 7cqh;
+    transform: translateX(-50%);
+    border: max(2px, 0.9cqh) solid var(--sign-a);
+    border-radius: 5cqh;
+    background: var(--sign-b);
+    color: var(--sign-a);
+    font-family: var(--font-display);
+    font-size: 12cqh;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    line-height: 1;
+  }
+  /* The two ropes the board hangs from. */
+  .stall-banner .sb-board::before,
+  .stall-banner .sb-board::after {
+    content: '';
+    position: absolute;
+    bottom: 100%;
+    width: max(1px, 0.6cqh);
+    height: 8cqh;
+    background: #d9c3a3;
+  }
+  .stall-banner .sb-board::before {
+    left: 22%;
+  }
+  .stall-banner .sb-board::after {
+    right: 22%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stall-banner .sb-lantern::before {
+    animation: none !important;
+  }
+}
+
+@layer components {
+  /* Review form (Update 3): the star word, the comment meter and the "Saved" button. */
+  .star-word {
+    display: inline-block;
+    animation: swap-in var(--dur-feedback) var(--ease-out-soft) backwards;
+  }
+  .star-word[data-level='5'] {
+    color: var(--tnb-accent);
+  }
+  .review-meter {
+    position: relative;
+    height: 4px;
+    flex: 1;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--tnb-raised);
+  }
+  .review-meter-fill {
+    position: absolute;
+    inset: 0;
+    transform-origin: left center;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--tnb-accent) 70%, transparent);
+    transition:
+      transform var(--dur-feedback) var(--ease-out-soft),
+      background-color var(--dur-feedback) ease;
+  }
+  .review-meter-fill[data-tone='warn'] {
+    background: var(--tnb-warning, #b7791f);
+  }
+  .btn-saved,
+  .btn-saved:disabled {
+    border-color: var(--tnb-success);
+    background: var(--tnb-success);
+    color: var(--tnb-surface);
+    cursor: default;
+    opacity: 1;
+  }
+  /* "Your review" on the item page and the edit form take turns in one box. */
+  .review-swap {
+    animation: swap-in var(--dur-reveal) var(--ease-out-soft) backwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star-word,
+  .review-swap {
+    animation-name: fade-in !important;
+  }
+  .review-meter-fill {
+    transition: none !important;
+  }
+}
+
+@layer components {
+  /* Account: one of your reviews, with its dish picture. */
+  .my-review {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px;
+  }
+  .my-review-thumb {
+    width: 72px;
+    height: 72px;
+    flex: none;
+    border-radius: 16px;
+  }
+  @media (min-width: 640px) {
+    .my-review {
+      gap: 18px;
+      padding: 18px 20px;
+    }
+    .my-review-thumb {
+      width: 88px;
+      height: 88px;
+    }
+  }
+}
+
+@layer components {
+  /* Home hero search (Update 3): the box on its own row, market and button below. */
+  .hero-search {
+    display: grid;
+    gap: 8px;
+    margin-top: 2rem;
+    padding: 8px;
+    border-radius: 24px;
+    background: var(--tnb-surface);
+    color: var(--tnb-text);
+    box-shadow: 0 24px 50px -24px rgb(0 0 0 / 0.7);
+  }
+  .hero-search .combo {
+    position: relative;
+  }
+  .hero-search-icon {
+    position: absolute;
+    top: 50%;
+    left: 16px;
+    z-index: 1;
+    translate: 0 -50%;
+    color: var(--tnb-text-2);
+    pointer-events: none;
+  }
+  .hero-search-input {
+    min-height: 52px;
+    padding-left: 46px;
+    border-color: transparent;
+    border-radius: 999px;
+    background: var(--tnb-raised);
+    font-size: 1.02rem;
+  }
+  .hero-search-input:hover {
+    border-color: var(--tnb-border-strong);
+  }
+  .hero-search-input::-webkit-search-cancel-button {
+    cursor: pointer;
+  }
+  .hero-search {
+    /* Lifted below the sticky header when the box is tapped on a phone. */
+    scroll-margin-top: calc(var(--header-h) + 12px);
+  }
+  .hero-search .combo-popup {
+    max-height: min(420px, 60vh);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  /* A suggestion's second line ("Snack · from NT$65 · at …") wraps instead of running off the edge. */
+  .combo-popup .combo-sub {
+    white-space: normal;
+    line-height: 1.3;
+  }
+  .hero-search-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .hero-market {
+    min-width: min(100%, 190px);
+    flex: 1 1 190px;
+  }
+  .hero-market .dd-trigger {
+    min-height: 48px;
+    border-color: transparent;
+    border-radius: 999px;
+    background: var(--tnb-raised);
+  }
+  .hero-market .dd-thumb {
+    border-radius: 999px;
+    object-fit: cover;
+  }
+  .hero-search-go {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  @media (min-width: 480px) {
+    .hero-search-go {
+      flex: 0 0 auto;
+    }
+  }
+}
+
+@layer components {
+  /* Dish page hero (master prompt, Task 2): the dish's cartoon, large and centred on a warm
+     plate with a soft spotlight and a faint ring, in the same 4:3 rounded frame the photo had.
+     The real photos stay on the stall cards below. */
+  .dish-hero-art {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border: 1px solid var(--tnb-border);
+    border-radius: 20px;
+    background:
+      radial-gradient(ellipse 58% 62% at 50% 48%, color-mix(in srgb, var(--tnb-highlight) 24%, var(--tnb-plate)) 0%, transparent 72%),
+      var(--tnb-plate);
+    box-shadow: var(--tnb-shadow), var(--tnb-edge);
+  }
+  .dish-hero-art::before {
+    content: '';
+    position: absolute;
+    width: 66%;
+    aspect-ratio: 1;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--tnb-surface) 38%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tnb-border-strong) 30%, transparent);
+  }
+  .dish-hero-art img {
+    position: relative;
+    width: 84%;
+    height: 84%;
+    object-fit: contain;
+    animation: dish-hero-in 520ms var(--ease-out-soft) backwards;
+  }
+  /* A dish without its own drawing yet: its category emblem, smaller, inside the ring. */
+  .dish-hero-art img.dish-art-fallback {
+    width: 46%;
+    height: 46%;
+  }
+  .dish-hero-art:has(.dish-art-fallback)::before {
+    width: 60%;
+    background: radial-gradient(circle, var(--tnb-surface) 0 62%, color-mix(in srgb, var(--tnb-surface) 82%, var(--tnb-border-strong)) 63% 100%);
+  }
+  .dish-summary {
+    padding: 20px;
+    border: 1px solid var(--tnb-border);
+    border-radius: 16px;
+    background: var(--tnb-raised);
+  }
+  /* Each figure keeps its own column: long prices wrap the grid instead of running into each other. */
+  .dish-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 14px 18px;
+    margin-top: 16px;
+  }
+  .dish-stats dt {
+    color: var(--tnb-text-2);
+    font-size: 0.875rem;
+  }
+  .dish-stats dd {
+    font-size: clamp(1.6rem, 1.2rem + 1.2vw, 2rem);
+    font-weight: 700;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  .dish-sort {
+    max-width: 100%;
+  }
+}
+
+@keyframes cat-pick {
+  0% {
+    transform: scale(0.9);
+  }
+  45% {
+    transform: scale(1.1);
+  }
+  75% {
+    transform: scale(0.98);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes pill-in {
+  0% {
+    transform: scale(0.92);
+  }
+  55% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes pill-out {
+  0% {
+    transform: scale(0.95);
+  }
+  60% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@layer components {
+  /* Food (Update 3): the category just picked pops; the check slides over from the old one
+     (Motion layout animation), so it carries no pop of its own. */
+  .cat-option[data-pop] .cat-icon {
+    animation: cat-pick 420ms var(--ease-out-soft);
+  }
+  .cat-icon .cat-check {
+    animation: none;
+  }
+  /* "Leave out" pills: a squeeze-and-bounce when pressed or released after a click, the ✕ pops in,
+     the ingredient pops back, and the icon's plate changes colour smoothly. */
+  .ing-pill[data-bounce='in'] {
+    animation: pill-in 320ms var(--ease-out-soft);
+  }
+  .ing-pill[data-bounce='out'] {
+    animation: pill-out 280ms var(--ease-out-soft);
+  }
+  .ing-pill[data-bounce='out'][aria-pressed='false'] .ing-icon img {
+    animation: pop var(--dur-feedback) var(--ease-out-soft);
+  }
+  .ing-pill .ing-icon {
+    transition: background-color var(--dur-control) var(--ease-out-soft);
+  }
+  .more-toggle-chevron {
+    transition: transform var(--dur-reveal) var(--ease-out-soft);
+  }
+  .more-toggle[aria-expanded='true'] .more-toggle-chevron {
+    transform: rotate(180deg);
+  }
+}
+
+@layer components {
+  /* Budget finder (Update 3): quick picks, a two-handle slider, cards that fall in. */
+  .budget-preset {
+    min-height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--tnb-border-strong);
+    border-radius: 999px;
+    background: var(--tnb-surface);
+    color: var(--tnb-text);
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition-property: background-color, border-color, color, transform;
+    transition-duration: var(--dur-control), var(--dur-control), var(--dur-control), var(--dur-press);
+    transition-timing-function: var(--ease-out-soft);
+  }
+  .budget-preset:hover {
+    border-color: var(--tnb-text);
+  }
+  .budget-preset:active {
+    transform: scale(0.96);
+  }
+  .budget-preset[aria-pressed='true'] {
+    border-color: var(--tnb-accent);
+    background: var(--tnb-accent);
+    color: var(--tnb-on-accent);
+    animation: pill-in 320ms var(--ease-out-soft);
+  }
+  .budget-preset:focus-visible {
+    outline: 3px solid var(--tnb-focus);
+    outline-offset: 2px;
+  }
+
+  /* Two real range inputs, invisible but on top; the drawn thumbs follow their values.
+     --lo and --hi are 0–1. A thumb's centre runs from thumb/2 to width − thumb/2, as the native one. */
+  .range2 {
+    --thumb: 26px;
+    position: relative;
+    height: 70px;
+  }
+  .range2-track {
+    position: absolute;
+    left: calc(var(--thumb) / 2);
+    right: calc(var(--thumb) / 2);
+    bottom: 17px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--tnb-border);
+  }
+  .range2-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--lo) * 100%);
+    right: calc((1 - var(--hi)) * 100%);
+    border-radius: inherit;
+    background: var(--tnb-accent);
+    transition:
+      left var(--dur-reveal) var(--ease-out-soft),
+      right var(--dur-reveal) var(--ease-out-soft);
+  }
+  .range2-input {
+    position: absolute;
+    left: 0;
+    bottom: 8px;
+    width: 100%;
+    height: var(--thumb);
+    margin: 0;
+    background: none;
+    opacity: 0;
+    pointer-events: none;
+    appearance: none;
+  }
+  .range2-input::-webkit-slider-runnable-track {
+    height: var(--thumb);
+    background: none;
+  }
+  .range2-input::-webkit-slider-thumb {
+    width: var(--thumb);
+    height: var(--thumb);
+    border-radius: 999px;
+    cursor: grab;
+    pointer-events: auto;
+    appearance: none;
+  }
+  .range2-input::-moz-range-track {
+    background: none;
+  }
+  .range2-input::-moz-range-thumb {
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 0;
+    border-radius: 999px;
+    cursor: grab;
+    pointer-events: auto;
+  }
+  /* Near the top end the low handle must sit above the high one, or it could not be dragged back. */
+  .range2[data-lo-top] .range2-lo {
+    z-index: 1;
+  }
+  .range2-thumb {
+    position: absolute;
+    bottom: 8px;
+    left: calc(var(--p) * (100% - var(--thumb)));
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 3px solid var(--tnb-accent);
+    border-radius: 999px;
+    background: var(--tnb-surface);
+    box-shadow: 0 6px 14px -6px rgb(43 34 28 / 0.55);
+    pointer-events: none;
+    transition:
+      left var(--dur-reveal) var(--ease-out-soft),
+      transform var(--dur-press) var(--ease-out-soft);
+  }
+  .range2-thumb-lo {
+    --p: var(--lo);
+  }
+  .range2-thumb-hi {
+    --p: var(--hi);
+  }
+  /* While dragging, the drawing follows the pointer exactly. */
+  .range2[data-dragging] .range2-thumb,
+  .range2[data-dragging] .range2-fill {
+    transition-property: transform;
+  }
+  .range2-lo:hover ~ .range2-thumb-lo,
+  .range2-hi:hover ~ .range2-thumb-hi {
+    transform: scale(1.1);
+  }
+  .range2-lo:active ~ .range2-thumb-lo,
+  .range2-hi:active ~ .range2-thumb-hi {
+    transform: scale(1.18);
+  }
+  .range2-lo:focus-visible ~ .range2-thumb-lo,
+  .range2-hi:focus-visible ~ .range2-thumb-hi {
+    outline: 3px solid var(--tnb-focus);
+    outline-offset: 2px;
+  }
+  .range2-bubble {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    padding: 3px 9px;
+    border-radius: 9px;
+    background: var(--tnb-text);
+    color: var(--tnb-bg);
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+    transform: translateX(-50%);
+    transition: transform var(--dur-reveal) var(--ease-out-soft);
+  }
+  /* Handles close together: the two labels step aside instead of overlapping. */
+  .range2[data-close] .range2-thumb-lo .range2-bubble {
+    transform: translateX(calc(-100% + 12px));
+  }
+  .range2[data-close] .range2-thumb-hi .range2-bubble {
+    transform: translateX(-12px);
+  }
+
+  .budget-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    gap: 12px;
+  }
+  .budget-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 100%;
+    padding: 12px 16px 12px 12px;
+    border: 1px solid var(--tnb-border);
+    border-radius: 18px;
+    background: var(--tnb-surface);
+    box-shadow: var(--tnb-shadow), var(--tnb-edge);
+    transition-property: transform, box-shadow, border-color;
+    transition-duration: var(--dur-hover);
+    transition-timing-function: var(--ease-out-soft);
+  }
+  .budget-card:focus-visible {
+    outline: 3px solid var(--tnb-focus);
+    outline-offset: 2px;
+  }
+  .budget-card:active {
+    transform: scale(0.98);
+    transition-duration: var(--dur-press);
+  }
+  .budget-thumb {
+    display: grid;
+    width: 56px;
+    height: 56px;
+    flex: none;
+    place-items: center;
+    border-radius: 16px;
+    background: var(--tnb-plate);
+  }
+  .budget-thumb img {
+    width: 84%;
+    height: 84%;
+    object-fit: contain;
+    transition: transform 320ms var(--ease-out-soft);
+  }
+  @media (hover: hover) {
+    .budget-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--tnb-border-strong);
+      box-shadow: var(--tnb-shadow-lift), var(--tnb-edge);
+    }
+    .budget-card:hover .budget-thumb img {
+      transform: rotate(-6deg) scale(1.08);
+    }
+  }
+  .budget-avg {
+    flex: none;
+    font-size: 1.15rem;
+    font-weight: 700;
+    text-align: right;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .budget-preset[aria-pressed='true'] {
+    animation: none !important;
+  }
+  .range2-thumb,
+  .range2-fill,
+  .range2-bubble {
+    transition: none !important;
+  }
+  .budget-preset:active,
+  .budget-card:hover,
+  .budget-card:active,
+  .budget-card:hover .budget-thumb img,
+  .range2-lo:hover ~ .range2-thumb-lo,
+  .range2-hi:hover ~ .range2-thumb-hi,
+  .range2-lo:active ~ .range2-thumb-lo,
+  .range2-hi:active ~ .range2-thumb-hi {
+    transform: none !important;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  /* Home and Food: a poster card's cartoon tilts a little as the card lifts. */
+  .poster .poster-plate img {
+    transition: transform 420ms var(--ease-out-soft);
+  }
+  .poster:hover .poster-plate img {
+    transform: rotate(-3deg) scale(1.05);
+  }
+}
+
+@layer components {
+  /* Item page reviews (Update 3): scoreboard, avatars, rating words. */
+  .score-board {
+    display: grid;
+    gap: 18px;
+    padding: 20px;
+    border: 1px solid var(--tnb-border);
+    border-radius: var(--card-radius);
+    background: var(--tnb-surface);
+    box-shadow: var(--tnb-shadow), var(--tnb-edge);
+  }
+  @media (min-width: 640px) {
+    .score-board {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 28px;
+    }
+  }
+  .score-main {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .score-num {
+    font-family: var(--font-display);
+    font-size: 3.6rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    animation: stamp-down 420ms var(--ease-out-soft) backwards;
+  }
+  .score-verdict {
+    color: var(--tnb-accent);
+    font-weight: 700;
+  }
+  .score-bars {
+    display: grid;
+    gap: 6px;
+    font-size: 0.875rem;
+  }
+  .score-bars li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .score-track {
+    height: 10px;
+    flex: 1;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--tnb-raised);
+  }
+  .score-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--tnb-star);
+    transition: width 420ms var(--ease-out-soft);
+  }
+  .score-empty {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .score-empty-art {
+    display: grid;
+    width: 84px;
+    height: 84px;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--tnb-plate);
+  }
+  .score-empty-art img {
+    width: 80%;
+    height: 80%;
+    object-fit: contain;
+    animation: drop-bob 1.6s var(--ease-out-soft) 300ms 1 backwards;
+  }
+  .review-empty {
+    padding: 28px;
+    border: 1px dashed var(--tnb-border-strong);
+    border-radius: 20px;
+    background: color-mix(in oklab, var(--tnb-raised) 60%, transparent);
+    text-align: center;
+  }
+  .avatar {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    border-radius: 999px;
+    color: #fff;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 0 rgb(0 0 0 / 0.25);
+    box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.18);
+  }
+  .review-mine {
+    border-color: var(--tnb-accent);
+    background: linear-gradient(to bottom, var(--tnb-accent-soft), var(--tnb-surface) 70%);
+  }
+  .rating-word {
+    display: inline-flex;
+    padding: 1px 9px;
+    border-radius: 999px;
+    background: var(--tnb-raised);
+    color: var(--tnb-text-2);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .rating-word[data-level='5'],
+  .rating-word[data-level='4'] {
+    background: var(--tnb-success-soft);
+    color: var(--tnb-success);
+  }
+  .rating-word[data-level='2'] {
+    background: var(--tnb-warning-soft);
+    color: var(--tnb-warning);
+  }
+  .rating-word[data-level='1'] {
+    background: var(--tnb-danger-soft);
+    color: var(--tnb-danger);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .score-num,
+  .score-empty-art img {
+    animation: none !important;
+  }
+  .score-fill {
+    transition: none !important;
+  }
+}
+
+@layer components {
+  /* Stall front (Update 3): awning header, quick facts, Signature bite, menu board. */
+  .stall-front {
+    overflow: hidden;
+    border: 1px solid var(--tnb-border);
+    border-radius: 24px;
+    background: var(--tnb-surface);
+    box-shadow: var(--tnb-shadow), var(--tnb-edge);
+  }
+  .stall-front-banner {
+    height: clamp(118px, 19vw, 184px);
+  }
+  .stall-front-body {
+    display: grid;
+    gap: 20px;
+    padding: 18px 18px 22px;
+  }
+  @media (min-width: 640px) {
+    .stall-front-body {
+      padding: 22px 26px 26px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .stall-front-body {
+      grid-template-columns: minmax(0, 1fr) 300px;
+      align-items: start;
+    }
+  }
+  .stall-front-name {
+    margin-top: 6px;
+    font-size: clamp(2.1rem, 1.6rem + 2.2vw, 3.2rem);
+    line-height: 1.05;
+  }
+  .stall-front-preview .stall-front-banner {
+    height: 104px;
+  }
+  .stall-front-preview .stall-front-name {
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    font-weight: 700;
+  }
+  .stall-contact {
+    padding: 16px 18px;
+    border: 1px solid var(--tnb-border);
+    border-radius: 16px;
+    background: var(--tnb-raised);
+    font-size: 0.95rem;
+  }
+  /* The awning unrolls and the name board swings once when the page opens. */
+  .stall-front-banner .sb-awning,
+  .stall-front-banner .sb-scallops {
+    transform-origin: top;
+    animation: awning-unroll 520ms var(--ease-out-soft) backwards;
+  }
+  .stall-front-banner .sb-scallops {
+    animation-delay: 90ms;
+  }
+  .stall-front-banner .sb-board {
+    transform-origin: 50% -40%;
+    animation: sign-swing 1100ms var(--ease-out-soft) 220ms backwards;
+  }
+
+  .stall-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+  }
+  @media (min-width: 900px) {
+    .stall-facts {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .stall-facts > div {
+    min-width: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--tnb-border);
+    border-radius: 16px;
+    background: var(--tnb-surface);
+  }
+  .stall-facts dt {
+    color: var(--tnb-text-2);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .stall-facts dd {
+    margin-top: 4px;
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .stall-facts dd .text-sm,
+  .stall-facts dd .text-base {
+    font-family: var(--font-sans);
+  }
+  .stall-facts .stall-facts-hours {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 400;
+  }
+
+  .signature-bite {
+    display: grid;
+    gap: 18px;
+    align-items: center;
+    margin-top: 16px;
+    padding: 18px;
+    border: 1px solid color-mix(in oklab, var(--tnb-accent) 45%, var(--tnb-border));
+    border-radius: 22px;
+    background:
+      radial-gradient(120% 140% at 0% 0%, var(--tnb-accent-soft), transparent 60%),
+      var(--tnb-surface);
+    box-shadow: var(--tnb-shadow), var(--tnb-edge);
+  }
+  @media (min-width: 640px) {
+    .signature-bite {
+      grid-template-columns: 176px minmax(0, 1fr);
+      gap: 26px;
+      padding: 22px 26px;
+    }
+  }
+  .signature-art {
+    display: grid;
+    width: 150px;
+    aspect-ratio: 1;
+    place-items: center;
+    justify-self: center;
+    border-radius: 999px;
+    background: var(--tnb-plate);
+    box-shadow: inset 0 0 0 6px color-mix(in oklab, var(--tnb-plate) 70%, white);
+  }
+  @media (min-width: 640px) {
+    .signature-art {
+      width: 176px;
+    }
+  }
+  .signature-art img {
+    width: 82%;
+    height: 82%;
+    object-fit: contain;
+    animation: drop-bob 1.6s var(--ease-out-soft) 250ms 1 backwards;
+    transition: transform 420ms var(--ease-out-soft);
+  }
+  @media (hover: hover) {
+    .signature-bite:hover .signature-art img {
+      transform: rotate(-5deg) scale(1.06);
+    }
+  }
+  .signature-ribbon {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px 4px 10px;
+    border-radius: 999px;
+    background: var(--tnb-accent);
+    color: var(--tnb-on-accent);
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .menu-board {
+    display: grid;
+    gap: 26px;
+    margin-top: 20px;
+  }
+  .menu-group-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 8px;
+    border-bottom: 2px dashed var(--tnb-border-strong);
+    font-size: 1.35rem;
+  }
+  .menu-group-count {
+    display: inline-grid;
+    min-width: 26px;
+    height: 26px;
+    place-items: center;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--tnb-raised);
+    color: var(--tnb-text-2);
+    font-family: var(--font-sans);
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .menu-list {
+    display: grid;
+    gap: 12px;
+    margin-top: 14px;
+  }
+  @media (min-width: 900px) {
+    .menu-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .menu-row {
+    display: flex;
+    height: 100%;
+    gap: 14px;
+    padding: 14px;
+    border: 1px solid var(--tnb-border);
+    border-radius: 18px;
+    background: var(--tnb-surface);
+    box-shadow: var(--tnb-shadow), var(--tnb-edge);
+    transition:
+      transform var(--dur-hover) var(--ease-out-soft),
+      box-shadow var(--dur-hover) var(--ease-out-soft);
+  }
+  @media (hover: hover) {
+    .menu-row:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--tnb-shadow-lift), var(--tnb-edge);
+    }
+  }
+  .menu-row-off {
+    opacity: 0.72;
+  }
+  .menu-row-thumb {
+    width: 84px;
+    height: 84px;
+    flex: none;
+    border-radius: 16px;
+  }
+  @media (min-width: 640px) {
+    .menu-row-thumb {
+      width: 112px;
+      height: 112px;
+    }
+  }
+  .menu-row-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .menu-row-name {
+    min-width: 0;
+    font-size: 1.15rem;
+    line-height: 1.25;
+  }
+  /* The dotted line from a dish name to its price, as on a printed menu. */
+  .menu-leader {
+    min-width: 12px;
+    flex: 1;
+    align-self: center;
+    margin-top: 2px;
+    border-bottom: 2px dotted var(--tnb-border-strong);
+  }
+}
+
+@keyframes awning-unroll {
+  from {
+    opacity: 0;
+    transform: scaleY(0.15);
+  }
+}
+@keyframes sign-swing {
+  0% {
+    transform: translateX(-50%) rotate(-9deg);
+  }
+  40% {
+    transform: translateX(-50%) rotate(6deg);
+  }
+  70% {
+    transform: translateX(-50%) rotate(-2.5deg);
+  }
+  100% {
+    transform: translateX(-50%) rotate(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stall-front-banner .sb-awning,
+  .stall-front-banner .sb-scallops,
+  .stall-front-banner .sb-board,
+  .signature-art img {
+    animation: none !important;
+  }
+  .signature-art img,
+  .menu-row {
+    transition: none !important;
+  }
+  .menu-row:hover,
+  .signature-bite:hover .signature-art img {
+    transform: none !important;
+  }
+}
+
+@layer components {
+  /* In-page tabs reuse the segmented control's look (Update 3). */
+  .tabs {
+    display: flex;
+    width: max-content;
+  }
+  .seg-option[aria-selected='true'] {
+    color: var(--tnb-on-accent);
+  }
+  .seg-option[role='tab']:focus-visible {
+    outline: 3px solid var(--tnb-focus, var(--tnb-accent));
+    outline-offset: 2px;
+  }
+  .seg-option[aria-selected='true'] .seg-count {
+    background: rgb(255 255 255 / 0.22);
+  }
+
+  /* Account: the Night Market Passport (Update 3). */
+  .passport {
+    position: relative;
+    overflow: hidden;
+    padding: 18px 18px 22px;
+    border: 1px solid var(--tnb-border);
+    border-radius: 26px;
+    background:
+      repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in oklab, var(--tnb-accent) 5%, transparent) 14px 15px),
+      radial-gradient(130% 120% at 100% 0%, var(--tnb-accent-soft), transparent 55%),
+      var(--tnb-surface);
+    box-shadow: var(--tnb-shadow), var(--tnb-edge);
+  }
+  @media (min-width: 640px) {
+    .passport {
+      padding: 22px 28px 28px;
+    }
+  }
+  .passport-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding-bottom: 12px;
+    border-bottom: 2px dashed var(--tnb-border-strong);
+    color: var(--tnb-text-2);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .passport-main {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 18px;
+  }
+  .passport-avatar {
+    box-shadow:
+      0 0 0 4px var(--tnb-surface),
+      0 0 0 6px var(--tnb-border-strong);
+    animation: pop 480ms var(--ease-out-soft) backwards;
+  }
+  .passport-title {
+    font-size: clamp(2rem, 1.5rem + 2.4vw, 3rem);
+    line-height: 1.05;
+  }
+  .passport-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 20px;
+  }
+  .passport-stats > div {
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--tnb-border);
+    border-radius: 16px;
+    background: color-mix(in oklab, var(--tnb-raised) 70%, transparent);
+  }
+  .passport-stats dt {
+    color: var(--tnb-text-2);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+  .passport-stats dd {
+    margin-top: 4px;
+    font-family: var(--font-display);
+    font-size: 1.7rem;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .passport-stats dd .text-base {
+    font-family: var(--font-sans);
+  }
+
+  .stamps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 22px;
+  }
+  .stamp-slot {
+    display: grid;
+    min-width: 0;
+    justify-items: center;
+    gap: 10px;
+    text-align: center;
+  }
+  .stamp {
+    display: grid;
+    width: clamp(86px, 22vw, 116px);
+    aspect-ratio: 1;
+    place-content: center;
+    gap: 1px;
+    padding: 8px;
+    border-radius: 999px;
+    color: var(--ink);
+    text-align: center;
+    transform: rotate(var(--stamp-rot, 0deg));
+  }
+  .stamp-inked {
+    border: 3px solid var(--ink);
+    box-shadow:
+      inset 0 0 0 3px var(--tnb-surface),
+      inset 0 0 0 5px var(--ink);
+    background: color-mix(in oklab, var(--ink) 9%, transparent);
+    animation: stamp-down 520ms var(--ease-out-soft) backwards;
+    animation-delay: calc(260ms + var(--i, 0) * 160ms);
+    /* A worn ink edge: the stamp is a touch see-through. */
+    mix-blend-mode: multiply;
+  }
+  [data-theme='dark'] .stamp-inked {
+    color: color-mix(in oklab, var(--ink) 55%, white);
+    border-color: currentColor;
+    box-shadow:
+      inset 0 0 0 3px var(--tnb-surface),
+      inset 0 0 0 5px currentColor;
+    background: color-mix(in oklab, var(--ink) 22%, transparent);
+    mix-blend-mode: normal;
+  }
+  .stamp-empty {
+    border: 2px dashed var(--tnb-border-strong);
+    color: var(--tnb-text-2);
+    opacity: 0.85;
+  }
+  .stamp-local {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+  .stamp-name {
+    font-family: var(--font-display);
+    font-size: clamp(0.85rem, 0.7rem + 0.6vw, 1.05rem);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
+  .stamp-date {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .stamp-caption {
+    color: var(--tnb-text-2);
+    font-size: 0.82rem;
+    line-height: 1.35;
+  }
+
+  .profile-list {
+    display: grid;
+    gap: 14px 24px;
+  }
+  @media (min-width: 640px) {
+    .profile-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .profile-list dt {
+    color: var(--tnb-text-2);
+    font-size: 0.85rem;
+  }
+  .profile-list dd {
+    font-weight: 600;
+  }
+  .plan-peek-bar {
+    height: 10px;
+    margin-top: 12px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--tnb-raised);
+  }
+  .plan-peek-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+  }
+  .plan-peek-line {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border: 1px solid var(--tnb-border);
+    border-radius: 14px;
+    background: var(--tnb-surface);
+  }
+}
+
+@media (max-width: 639px) {
+  .passport-avatar {
+    width: 60px !important;
+    height: 60px !important;
+    font-size: 23px !important;
+  }
+  .passport-stats dt {
+    font-size: 0.66rem;
+    letter-spacing: 0.04em;
+  }
+  .passport-stats dd {
+    font-size: 1.45rem;
+  }
+}
+
+@keyframes stamp-down {
+  0% {
+    opacity: 0;
+    transform: scale(1.7) rotate(calc(var(--stamp-rot, 0deg) - 8deg));
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.92) rotate(var(--stamp-rot, 0deg));
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(var(--stamp-rot, 0deg));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp-inked,
+  .passport-avatar {
+    animation: fade-in 200ms ease-out backwards !important;
+  }
+}
+
+@layer components {
+  /* Add-to-cart cue (Update 3): the tossed picture, the badge roll, the toast thumbnail. */
+  .fly-ghost-wrap {
+    position: fixed;
+    z-index: 70;
+    pointer-events: none;
+    will-change: transform;
+  }
+  .fly-ghost-wrap > .fly-ghost {
+    position: static;
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 3px solid #fff;
+    border-radius: 18px;
+    box-shadow: 0 14px 30px -10px rgb(43 34 28 / 0.6);
+  }
+  .fly-ghost-wrap > .fly-ghost[data-art] {
+    padding: 6px;
+    background: var(--tnb-plate);
+    object-fit: contain;
+  }
+  .fly-ghost-wrap > span.fly-ghost {
+    width: 26px;
+    height: 26px;
+    margin: 19px;
+    border: 0;
+    border-radius: 999px;
+  }
+  .cart-badge-box {
+    display: flex;
+    overflow: hidden;
+    border-radius: 999px;
+  }
+  .cart-badge {
+    animation: badge-roll 420ms var(--ease-out-soft) backwards;
+  }
+  .plus-one.is-fixed {
+    position: fixed;
+    z-index: 71;
+  }
+  .btn-added .lucide-check {
+    color: var(--tnb-success);
+  }
+  .toast-thumb {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    margin: -4px 2px -4px -6px;
+  }
+  .toast-thumb img {
+    width: 100%;
+    height: 100%;
+    border-radius: 12px;
+    background: var(--tnb-plate);
+    object-fit: cover;
+    animation: pop 420ms var(--ease-out-soft) backwards;
+  }
+  .toast-thumb-check {
+    position: absolute;
+    right: -5px;
+    bottom: -5px;
+    border-radius: 999px;
+    background: var(--tnb-surface);
+    color: var(--tnb-success);
+  }
+}
+
+@keyframes badge-roll {
+  0% {
+    opacity: 0;
+    transform: translateY(85%) scale(0.8);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-12%) scale(1.12);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes badge-tint {
+  from {
+    background-color: var(--tnb-success);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cart-badge {
+    animation: badge-tint 700ms ease-out !important;
+  }
+  .toast-thumb img {
+    animation: none !important;
+  }
+}
+
+@layer components {
+  /* A short tint behind a total that just changed (the number itself counts). */
+  .value-flash {
+    position: absolute;
+    inset: -2px -8px;
+    border-radius: 10px;
+    animation: value-flash 700ms var(--ease-out-soft) forwards;
+  }
+}
+@keyframes value-flash {
+  from {
+    background-color: var(--tnb-accent-soft);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+@layer components {
+  /* Sign in / Create account: the Night Market admission ticket (Update 3). */
+  .auth-stage {
+    position: relative;
+    display: grid;
+  }
+  @media (min-width: 1024px) {
+    .auth-stage {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
+      align-items: start;
+    }
+  }
+  .auth-art {
+    position: relative;
+    height: 200px;
+    overflow: hidden;
+    border-radius: 24px;
+    background: var(--color-night);
+  }
+  /* A fixed height, so the picture never rescales when the ticket grows (steps, errors); it stays in view beside a tall ticket. */
+  @media (min-width: 1024px) {
+    .auth-art {
+      position: sticky;
+      top: calc(var(--header-h) + 16px);
+      grid-row: 1;
+      grid-column: 1;
+      height: 680px;
+      margin-right: -96px;
+      border-radius: 28px;
+    }
+  }
+  .auth-art-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 22%;
+    animation: auth-art-in 1.2s var(--ease-out-soft) backwards;
+  }
+  .auth-art-shade {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(to top, rgb(20 14 11 / 0.92), rgb(20 14 11 / 0.25) 45%, transparent 70%),
+      linear-gradient(to right, transparent 55%, rgb(20 14 11 / 0.45));
+  }
+  .auth-lanterns {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 40px;
+  }
+  .auth-lanterns svg {
+    width: 100%;
+    height: 40px;
+    overflow: visible;
+  }
+  .auth-lanterns path {
+    fill: none;
+    stroke: rgb(255 235 210 / 0.55);
+    stroke-width: 1.2px;
+    vector-effect: non-scaling-stroke;
+  }
+  .auth-lanterns span {
+    position: absolute;
+    width: 14px;
+    height: 18px;
+    margin-left: -7px;
+    border-radius: 6px 6px 7px 7px;
+    background: radial-gradient(circle at 50% 40%, #ffe3a3, #f08a3c 60%, #c8402f);
+    box-shadow:
+      0 0 12px 3px rgb(255 168 76 / 0.55),
+      0 0 32px 8px rgb(255 140 60 / 0.25);
+    animation: lantern-sway 3.6s ease-in-out infinite;
+    animation-delay: calc(var(--n, 0) * -0.55s);
+    transform-origin: 50% -6px;
+  }
+  .auth-caption {
+    display: none;
+  }
+  @media (min-width: 1024px) {
+    .auth-caption {
+      position: absolute;
+      right: 140px;
+      bottom: 36px;
+      left: 36px;
+      display: block;
+      color: var(--color-on-night);
+      font-family: var(--font-display);
+      font-size: 1.85rem;
+      font-weight: 700;
+      line-height: 1.2;
+      text-wrap: balance;
+    }
+  }
+
+  .ticket {
+    position: relative;
+    z-index: 1;
+    width: min(100%, 30rem);
+    margin: -64px auto 0;
+    filter: drop-shadow(0 28px 40px rgb(20 14 11 / 0.32)) drop-shadow(0 2px 3px rgb(20 14 11 / 0.12));
+    animation: ticket-in 560ms var(--ease-out-soft) backwards;
+  }
+  @media (min-width: 1024px) {
+    .ticket {
+      grid-row: 1;
+      grid-column: 2;
+      width: 100%;
+      margin: 44px 0 32px;
+    }
+  }
+  /* The two halves get round bites cut from their touching corners, so together they show the punched notches. */
+  .ticket-stub,
+  .ticket-main {
+    --notch: 13px;
+    position: relative;
+    background: var(--tnb-surface);
+  }
+  .ticket-stub {
+    padding: 22px 24px 20px;
+    border-radius: 22px 22px 0 0;
+    background:
+      repeating-linear-gradient(135deg, transparent 0 12px, color-mix(in oklab, var(--tnb-accent) 6%, transparent) 12px 13px),
+      linear-gradient(to bottom, var(--tnb-accent-soft), var(--tnb-surface));
+    -webkit-mask:
+      radial-gradient(circle var(--notch) at 0 100%, #0000 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% 100%, #0000 98%, #000) right / 51% 100% no-repeat;
+    mask:
+      radial-gradient(circle var(--notch) at 0 100%, #0000 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% 100%, #0000 98%, #000) right / 51% 100% no-repeat;
+  }
+  .ticket-main {
+    padding: 24px 24px 22px;
+    border-radius: 0 0 22px 22px;
+    -webkit-mask:
+      radial-gradient(circle var(--notch) at 0 0, #0000 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% 0, #0000 98%, #000) right / 51% 100% no-repeat;
+    mask:
+      radial-gradient(circle var(--notch) at 0 0, #0000 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% 0, #0000 98%, #000) right / 51% 100% no-repeat;
+  }
+  @media (min-width: 640px) {
+    .ticket-stub {
+      padding: 26px 30px 22px;
+    }
+    .ticket-main {
+      padding: 26px 30px 26px;
+    }
+  }
+  /* The tear line between the halves; on Create account its dashes fill in step by step. */
+  .ticket-main::before,
+  .ticket-progress {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: calc(var(--notch) + 6px);
+    height: 0;
+    border-top: 2px dashed var(--tnb-border-strong);
+  }
+  .ticket-main::before {
+    right: calc(var(--notch) + 6px);
+  }
+  .ticket-progress {
+    width: calc((100% - 2 * (var(--notch) + 6px)) * var(--progress, 0));
+    border-top-color: var(--tnb-accent);
+    transition: width 520ms var(--ease-out-soft);
+  }
+  .ticket-kicker {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--tnb-text-2);
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .ticket-kicker > span {
+    white-space: nowrap;
+  }
+  @media (max-width: 479px) {
+    .ticket-kicker-brand {
+      display: none;
+    }
+  }
+  .ticket-title {
+    margin-top: 10px;
+    font-size: clamp(2rem, 1.6rem + 1.6vw, 2.6rem);
+    line-height: 1.05;
+  }
+  .ticket-switch {
+    display: flex;
+    width: 100%;
+  }
+  .seg-option[aria-current='page'] {
+    color: var(--tnb-on-accent);
+  }
+  .seg-option:is(a):focus-visible {
+    outline: 3px solid var(--tnb-focus, var(--tnb-accent));
+    outline-offset: 2px;
+  }
+  .ticket-guest {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin-top: 18px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--tnb-border-strong);
+    color: var(--tnb-text-2);
+    font-size: 0.8rem;
+  }
+  .ticket-guest p {
+    flex: 1 1 13rem;
+  }
+  .ticket-step {
+    color: var(--tnb-accent);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .type-tokens {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 5px;
+    border: 1px solid var(--tnb-border);
+    border-radius: 18px;
+    background: var(--tnb-raised);
+  }
+  .type-token {
+    position: relative;
+    display: grid;
+    min-height: 74px;
+    justify-items: center;
+    align-content: center;
+    gap: 5px;
+    padding: 8px 4px;
+    border-radius: 14px;
+    color: var(--tnb-text-2);
+    cursor: pointer;
+    text-align: center;
+    transition: color var(--dur-hover) var(--ease-out-soft);
+  }
+  .type-token:hover {
+    color: var(--tnb-text);
+  }
+  .type-token[data-checked] {
+    color: var(--tnb-text);
+  }
+  .type-token:has(input:focus-visible) {
+    outline: 3px solid var(--tnb-focus, var(--tnb-accent));
+    outline-offset: 2px;
+  }
+  .type-token-pill {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--tnb-surface);
+    box-shadow:
+      0 8px 18px -10px rgb(43 34 28 / 0.55),
+      inset 0 0 0 2px var(--tnb-accent);
+  }
+  .type-token-icon {
+    position: relative;
+    display: grid;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--tnb-surface);
+    box-shadow: inset 0 0 0 1px var(--tnb-border);
+    transition:
+      background-color var(--dur-control) var(--ease-out-soft),
+      color var(--dur-control) var(--ease-out-soft),
+      transform var(--dur-control) var(--ease-out-soft);
+  }
+  .type-token[data-checked] .type-token-icon {
+    background: var(--tnb-accent);
+    color: var(--tnb-on-accent);
+    box-shadow: none;
+    animation: pop 380ms var(--ease-out-soft);
+  }
+  .type-token:active .type-token-icon {
+    transform: scale(0.92);
+  }
+  .type-token-label {
+    position: relative;
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
+  .strength {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: -10px;
+    min-height: 18px;
+  }
+  .strength-bars {
+    display: grid;
+    width: 140px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+  .strength-bars span {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--tnb-raised);
+    box-shadow: inset 0 0 0 1px var(--tnb-border);
+    transition: background-color var(--dur-feedback) var(--ease-out-soft);
+  }
+  .strength[data-tone='danger'] .strength-bars span[data-on] {
+    background: var(--tnb-danger);
+  }
+  .strength[data-tone='warning'] .strength-bars span[data-on] {
+    background: var(--tnb-warning);
+  }
+  .strength[data-tone='success'] .strength-bars span[data-on] {
+    background: var(--tnb-success);
+  }
+  .strength-label {
+    color: var(--tnb-text-2);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .ticket-stamp-wrap {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    background: color-mix(in oklab, var(--tnb-surface) 55%, transparent);
+    animation: fade-in 200ms ease-out backwards;
+  }
+  .ticket-stamp {
+    --stamp-rot: -6deg;
+    display: inline-flex;
+    max-width: calc(100% - 32px);
+    align-items: center;
+    gap: 8px;
+    padding: 12px 20px;
+    border: 3px solid var(--tnb-success);
+    border-radius: 14px;
+    background: color-mix(in oklab, var(--tnb-success-soft) 85%, transparent);
+    box-shadow: inset 0 0 0 3px var(--tnb-surface), inset 0 0 0 5px var(--tnb-success);
+    color: var(--tnb-success);
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    overflow-wrap: anywhere;
+    transform: rotate(var(--stamp-rot));
+    animation: stamp-down 520ms var(--ease-out-soft) backwards;
+  }
+}
+
+@keyframes ticket-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) rotate(-1.2deg);
+  }
+}
+@keyframes auth-art-in {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+@keyframes lantern-sway {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+    filter: brightness(0.92);
+  }
+  50% {
+    transform: rotate(5deg);
+    filter: brightness(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticket,
+  .auth-art-img,
+  .type-token[data-checked] .type-token-icon {
+    animation: none !important;
+  }
+  .auth-lanterns span {
+    animation: none !important;
+  }
+  .ticket-stamp {
+    animation: fade-in 200ms ease-out backwards !important;
+  }
+  .ticket-progress {
+    transition: none !important;
+  }
+}
+
+@keyframes dish-hero-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dish-hero-art img {
+    animation-name: fade-in;
   }
 }
